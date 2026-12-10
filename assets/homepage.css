@@ -1,0 +1,204 @@
+.gs-home,
+.gs-sidebar {
+    --card: #F3E8FA;
+    --primary: #B85C9E;
+    --accent: #9874CF;
+    --text: #49334F;
+    --muted: #654E6C;
+    --line: #E3CFE9;
+    color: var(--text);
+}
+
+.gs-home {
+    max-width: 72rem;
+    margin: 0 auto;
+}
+
+.gs-hero {
+    padding: clamp(2rem, 6vw, 5rem) 0 clamp(2rem, 5vw, 3.75rem);
+    border-top: 1px solid var(--line);
+}
+
+.gs-hero .gs-brand,
+.gs-sidebar.gs-brand {
+    margin: 0 0 1.1rem;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.gs-brand::before {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-end: 0.65rem;
+    background: var(--primary);
+    border-radius: 50%;
+    vertical-align: 0.08em;
+    content: "";
+}
+
+.gs-hero h1 {
+    max-width: 15ch;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    font-size: clamp(2.2rem, 6.7vw, 5.25rem);
+    line-height: 1.03;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+}
+
+.gs-hero .gs-intro {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: clamp(1rem, 2vw, 1.15rem);
+    line-height: 1.65;
+}
+
+@media (min-width: 62rem) {
+    .gs-hero {
+        position: relative;
+        padding-inline-end: 16rem;
+    }
+
+    .gs-hero::before,
+    .gs-hero::after {
+        position: absolute;
+        inset-block-start: 50%;
+        pointer-events: none;
+        content: "";
+    }
+
+    .gs-hero::before {
+        inset-inline-end: 3rem;
+        width: 11rem;
+        height: 6rem;
+        border: 1px solid var(--accent);
+        border-radius: 50%;
+        opacity: 0.48;
+        transform: translateY(-50%) rotate(-28deg);
+    }
+
+    .gs-hero::after {
+        inset-inline-end: 7rem;
+        width: 3rem;
+        height: 3rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        box-shadow: 3.9rem -2.3rem 0 -1.23rem var(--primary),
+                    -3.8rem 2.2rem 0 -1.32rem var(--accent);
+        transform: translateY(-50%);
+    }
+}
+
+.gs-stats,
+.gs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+}
+
+.gs-home .gs-stats {
+    margin: 0;
+}
+
+.gs-stat,
+.gs-card {
+    padding: clamp(1.15rem, 3vw, 1.6rem);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow: 0 0.3rem 0.9rem rgba(73, 51, 79, 0.06);
+}
+
+.gs-stat {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.35rem;
+}
+
+.gs-stat dd {
+    margin: 0;
+    color: var(--text);
+    font-size: clamp(1.8rem, 4vw, 2.75rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+.gs-stat dt,
+.gs-card p,
+.gs-footer p {
+    color: var(--muted);
+}
+
+.gs-scope {
+    margin-top: clamp(2.25rem, 6vw, 4rem);
+}
+
+.gs-scope h2 {
+    margin: 0 0 1rem;
+    padding: 0;
+    font-size: clamp(1.4rem, 3vw, 1.85rem);
+}
+
+.gs-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+
+.gs-grid a.gs-card {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.gs-grid a.gs-card:hover {
+    border-color: var(--accent);
+}
+
+.gs-grid a.gs-card:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 0.2rem;
+}
+
+.gs-card h3 {
+    margin: 0 0 0.4rem;
+    padding: 0;
+    font-size: 1.12rem;
+}
+
+.gs-card p,
+.gs-footer p {
+    margin: 0;
+    line-height: 1.55;
+}
+
+.gs-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1.25rem;
+    margin-top: clamp(2.25rem, 6vw, 4rem);
+    padding: 1.15rem 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+}
+
+.gs-footer strong {
+    color: inherit;
+}
+
+.gs-footer a {
+    color: var(--text);
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.2em;
+}
+
+.gs-footer a:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 0.2em;
+}
