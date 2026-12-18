@@ -2,8 +2,7 @@
 
 import streamlit as st
 
-from models.recorded_models import recorded_model
-from utils.model_evaluation import restore_held_out_metrics
+from models.recorded_models import recorded_feature_columns, recorded_model
 from utils.model_storage import load_model, recorded_evaluation, save_model
 from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_results
 
@@ -17,21 +16,27 @@ def show_model_storage(dataset: DatasetSplit) -> None:
         if load.button("Load Saved Model"):
             try:
                 result = load_model(name, dataset.fingerprint)
-                held_out, roc = restore_held_out_metrics(result.model, *dataset.test, result.evaluation)
             except (OSError, ValueError, EOFError) as error:
                 st.error(f"Could not load {name}. {error}")
             else:
                 st.session_state.setdefault("loaded_model_results", {})[name] = result
-                st.session_state.setdefault("prediction_model_reports", {})[name] = (result.model, held_out)
-                st.session_state.setdefault("roc_model_reports", {})[name] = (result.model, roc)
+                for field, key in (("held_out", "prediction_model_reports"), ("roc", "roc_model_reports")):
+                    if field in result.evaluation:
+                        st.session_state.setdefault(key, {})[name] = (result.model, result.evaluation[field])
                 st.success(f"{name} loaded. It is available on the prediction and diagnostics pages.")
         if save.button("Save Model"):
             try:
                 result = get_model_results().get(name)
                 if result is None:
                     with st.spinner("Fitting the recorded configuration on training rows…"):
-                        model = recorded_model(name).fit(*dataset.training)
-                    evaluation = {"training_accuracy": model.score(*dataset.training)}
+                        features, target = dataset.training
+                        selected = features.loc[:, list(recorded_feature_columns(name))]
+                        model = recorded_model(name).fit(selected, target)
+                    evaluation = {
+                        "training_accuracy": model.score(selected, target),
+                        "feature_columns": list(recorded_feature_columns(name)),
+                        "hyperparameters": model.get_params(),
+                    }
                 else:
                     model = result.model
                     evaluation = recorded_evaluation(result)
