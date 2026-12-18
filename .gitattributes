@@ -1,0 +1,3 @@
+/data/telescope_data.csv -text
+/saved_models/submission/*.joblib binary
+/saved_models/submission/*.json -text

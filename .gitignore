@@ -27,3 +27,8 @@ secrets.toml
 *~
 .DS_Store
 Thumbs.db
+
+# Personal model saves and signing key. Reviewed submission files are kept separately.
+saved_models/*.joblib
+saved_models/*.json
+saved_models/.artifact_key
