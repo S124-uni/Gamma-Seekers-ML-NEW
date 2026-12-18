@@ -1,7 +1,10 @@
 """Classification metrics shared by validation and held-out evaluations."""
 
+from math import isclose
+
+import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, roc_auc_score, roc_curve
+from sklearn.metrics import accuracy_score, auc, classification_report, confusion_matrix, roc_auc_score, roc_curve
 
 from utils.preprocessing import TARGET_ENCODING
 
@@ -38,6 +41,65 @@ def classification_metrics(actual: pd.Series, predicted) -> dict:
             output_dict=True, zero_division=0,
         ),
     }
+
+
+def restore_held_out_metrics(model, features: pd.DataFrame, actual: pd.Series, saved: dict) -> tuple[dict, dict]:
+    """Reuse valid artifact diagnostics and calculate only the missing or invalid parts."""
+    classification = saved.get("held_out")
+    if not _valid_classification(classification, actual):
+        classification = classification_metrics(actual, model.predict(features))
+
+    roc = saved.get("roc")
+    if not _valid_roc(roc):
+        roc = roc_metrics(model, features, actual)
+    return classification, roc
+
+
+def _valid_classification(metrics: dict | None, actual: pd.Series) -> bool:
+    """Check report structure and consistency with the held-out class counts."""
+    try:
+        matrix = np.asarray(metrics["matrix"], dtype=float)
+        counts = [int(actual.eq(label).sum()) for label in CLASS_LABELS]
+        if (
+            matrix.shape != (2, 2)
+            or not np.isfinite(matrix).all()
+            or (matrix < 0).any()
+            or not np.equal(matrix, np.floor(matrix)).all()
+            or matrix.sum(axis=1).tolist() != counts
+        ):
+            return False
+        correct = int(matrix.trace())
+        if (
+            metrics["correct"] != correct
+            or metrics["incorrect"] != len(actual) - correct
+            or not isclose(metrics["accuracy"], correct / len(actual), abs_tol=1e-12)
+        ):
+            return False
+
+        report = metrics["report"]
+        for name, support in zip([*REPORT_NAMES, "macro avg", "weighted avg"], [*counts, len(actual), len(actual)]):
+            row = report[name]
+            if row["support"] != support or not all(
+                0 <= row[metric] <= 1 for metric in ("precision", "recall", "f1-score")
+            ):
+                return False
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return False
+    return True
+
+
+def _valid_roc(metrics: dict | None) -> bool:
+    """Check ROC endpoint, ordering, and AUC consistency."""
+    try:
+        fpr, tpr = (np.asarray(metrics[key], dtype=float) for key in ("fpr", "tpr"))
+        monotonic = all(
+            values.ndim == 1 and values.size >= 2 and values[0] == 0 and values[-1] == 1
+            and (np.diff(values) >= 0).all()
+            for values in (fpr, tpr)
+        )
+        return monotonic and isclose(metrics["auc"], auc(fpr, tpr), abs_tol=1e-12)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
 
 
 def report_table(metrics: dict) -> pd.DataFrame:
