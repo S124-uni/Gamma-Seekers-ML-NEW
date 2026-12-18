@@ -91,6 +91,4 @@ def get_session_dataset() -> DatasetSplit | None:
 
     snapshot = DatasetSplit(fingerprint, (x_train, y_train), (x_test, y_test))
     st.session_state[DATASET_KEY] = snapshot
-    return snapshotnt, (x_train, y_train), (x_test, y_test))
-    st.session_state[DATASET_KEY] = snapshot
     return snapshot
