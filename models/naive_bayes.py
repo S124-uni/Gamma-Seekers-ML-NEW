@@ -1,7 +1,6 @@
 """Train and tune Gaussian Naive Bayes models on the shared training partition."""
 
 from dataclasses import dataclass
-from os import cpu_count
 from statistics import mean, pstdev
 from time import perf_counter
 
@@ -146,7 +145,7 @@ def tune_gaussian_nb(
         scoring=("f1_macro", "accuracy"),
         cv=make_cv(),
         refit="f1_macro",
-        n_jobs=min(4, cpu_count() or 1),
+        n_jobs=1,
         error_score="raise",
     )
     start = perf_counter()

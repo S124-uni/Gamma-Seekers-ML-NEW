@@ -5,7 +5,7 @@ import streamlit as st
 
 from project_pages import PREDICTION
 from utils.model_evaluation import CLASS_NAMES, classification_metrics, confusion_table, report_table
-from utils.preprocessing import FEATURE_COLUMNS, TARGET_ENCODING
+from utils.preprocessing import TARGET_ENCODING
 from utils.session_dataset import Partition, get_model_results, get_session_dataset
 
 
@@ -13,6 +13,7 @@ def show_manual_prediction(model, training: Partition) -> None:
     """Preserve manual inputs and the optional labeled training example."""
     st.subheader("Manual Prediction")
     x_train, y_train = training
+    x_train = x_train.loc[:, model.feature_names_in_]
     example, actual_class = x_train.iloc[0].to_dict(), int(y_train.iloc[0])
     if st.button("Load Training Example"):
         for feature, value in example.items():
@@ -21,7 +22,7 @@ def show_manual_prediction(model, training: Partition) -> None:
 
     values = {}
     columns = st.columns(2)
-    for index, feature in enumerate(FEATURE_COLUMNS):
+    for index, feature in enumerate(model.feature_names_in_):
         values[feature] = columns[index % len(columns)].number_input(
             feature, step=0.0001, format="%.8f", key=f"prediction_{feature}"
         )
@@ -35,7 +36,7 @@ def show_manual_prediction(model, training: Partition) -> None:
         if not all(isfinite(value) for value in values.values()):
             st.error("Enter a finite number for each feature.")
             return
-        event = pd.DataFrame([values], columns=list(FEATURE_COLUMNS))
+        event = pd.DataFrame([values], columns=model.feature_names_in_)
         try:
             predicted_class = model.predict(event)[0]
         except ValueError:
@@ -50,7 +51,8 @@ def show_manual_prediction(model, training: Partition) -> None:
 
 
 def show_test_sample(model, event: pd.DataFrame, actual_class: int) -> None:
-    """Predict a single held-out event using its ten features."""
+    """Predict a single held-out event using the fitted feature order."""
+    event = event.loc[:, model.feature_names_in_]
     st.table(event.T.rename(columns={event.index[0]: "Value"}))
     if st.button("Predict Event", key="predict_test_event", type="primary"):
         predicted_class = model.predict(event)[0]
@@ -66,12 +68,12 @@ def show_test_sample(model, event: pd.DataFrame, actual_class: int) -> None:
                 "Class": [CLASS_NAMES[label] for label in model.classes_],
                 "Prediction Probability": [f"{value:.2%}" for value in probabilities],
             }).set_index("Class"))
-            st.caption("Tree probabilities use leaf class proportions. A forest averages these across its trees.")
+            st.caption("Probabilities are shown in the fitted classifier class order.")
 
 
 def evaluate_test_set(model, x_test: pd.DataFrame, y_test: pd.Series) -> dict:
     """Score one batch of predictions and keep the true labels out of the model inputs."""
-    return classification_metrics(y_test, model.predict(x_test))
+    return classification_metrics(y_test, model.predict(x_test.loc[:, model.feature_names_in_]))
 
 
 def show_test_report(evaluation: dict) -> None:
@@ -156,7 +158,7 @@ def show_test_evaluation(model, models: dict, test: Partition) -> None:
 
 
 def render() -> None:
-    """Show manual prediction and held-out evaluation for the session's fitted tree."""
+    """Show manual prediction and held-out evaluation for the selected session model."""
     st.title(PREDICTION.title)
     st.write(PREDICTION.description)
     dataset = get_session_dataset()

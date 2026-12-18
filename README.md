@@ -2,7 +2,15 @@
 
 Gamma Seekers is a university machine learning project about distinguishing gamma-ray events from hadron events. It uses the [MAGIC Gamma Telescope dataset](https://archive.ics.uci.edu/dataset/159/magic%2Bgamma%2Btelescope), which contains 19,020 simulated events described by 10 features.
 
-The Streamlit app includes the Decision Tree and Random Forest baselines and tuned configurations, model comparison, prediction, ROC/AUC, and feature importance. The reviewed fitted models are bundled with the submission.
+The Streamlit app supports Decision Tree, Random Forest, Gaussian Naive Bayes, SVM and XGBoost. The submission includes four tree configurations and two Gaussian Naive Bayes models. Feature Importance covers the tree configurations.
+
+Both Gaussian Naive Bayes models use the same training rows. The seven-feature configuration omits fLength, fConc and fConc1. The loader uses the compatible Python 3.11 exports in `saved_models/submission/`. The earlier Python 3.13 exports remain in `saved_models/` for reference.
+
+## Train SVM and XGBoost
+
+Select **SVM** or **XGBoost** in **Model Training** and click **Train Model**. Both searches use the same five stratified folds on the training partition and select by Hadron F1 (class 1). Comparison reports macro F1 for all models. The SVM fits StandardScaler inside each fold and uses decision scores for ROC. XGBoost uses unscaled features and Hadron probabilities.
+
+Use **Prediction / Evaluate Full Test Set** and **Model Comparison / Evaluate ROC and AUC** to compute held-out results. In **Saved Models**, select the matching configuration and click **Save Model** to retain the fitted estimator and available reports locally. Use **Load Saved Model** in a later session. The command-line equivalents are `python -m models.svm` and `python -m models.xgboost_model`. Each trains, evaluates, saves and verifies its model.
 
 ## Project structure
 

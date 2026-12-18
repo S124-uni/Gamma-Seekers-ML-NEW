@@ -1,3 +1,5 @@
+from functools import partial
+
 import pandas as pd
 import streamlit as st
 
@@ -14,11 +16,17 @@ from models.random_forest import (
     train_baseline as train_random_forest,
     tune_random_forest,
 )
+from models.naive_bayes import (
+    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_NAME, tune_gaussian_nb,
+)
+from models.svm import train_svm
+from models.xgboost_model import train_xgboost
 from project_pages import MODEL_TRAINING
 from utils.model_evaluation import confusion_table, report_table
 from utils.model_storage import search_export_bytes
 from utils.model_storage_ui import show_model_storage
-from utils.session_dataset import Partition, get_session_dataset, use_training_result
+from utils.session_dataset import MODEL_RESULT_KEYS, Partition, get_session_dataset, use_training_result
 
 
 CLASS_NAMES = ("Gamma (0)", "Hadron (1)")
@@ -275,20 +283,48 @@ def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> Non
                            file_name="random_forest_cv_results.json", mime="application/json")
 
 
+def show_grid_result(result) -> None:
+    search = result.search
+    scores = pd.DataFrame(search.cv_results_)
+    st.markdown("**Best parameters by mean CV Hadron F1**")
+    st.write(search.best_params_)
+    st.caption("Five folds on training data. Macro F1 averages Gamma and Hadron equally.")
+    st.dataframe(pd.DataFrame({
+        "Parameters": scores["params"].map(str),
+        "Mean CV accuracy": scores["mean_test_accuracy"],
+        "Accuracy SD": scores["std_test_accuracy"],
+        "Mean Hadron F1": scores["mean_test_f1"],
+        "Hadron F1 SD": scores["std_test_f1"],
+        "Mean macro F1": scores["mean_test_f1_macro"],
+        "Macro F1 SD": scores["std_test_f1_macro"],
+    }).round(6), hide_index=True)
+    st.caption("Use Saved Models to save this result for a future session.")
+
+
 def render() -> None:
     """Train the selected baseline on demand and retain the result in this session."""
     st.title(MODEL_TRAINING.title)
     st.write(MODEL_TRAINING.description)
-    selected = st.selectbox("Model", ["Decision Tree", "Random Forest"])
+    trainers = {
+        "Decision Tree": (train_baseline, "decision_tree_result"),
+        "Random Forest": (train_random_forest, "random_forest_result"),
+        GAUSSIAN_NB_ALL_NAME: (
+            partial(tune_gaussian_nb, feature_columns=ALL_FEATURES), MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_NAME],
+        ),
+        GAUSSIAN_NB_SELECTED_NAME: (
+            partial(tune_gaussian_nb, feature_columns=NOTEBOOK_SELECTED_FEATURES),
+            MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_NAME],
+        ),
+        "SVM": (train_svm, MODEL_RESULT_KEYS["SVM"]),
+        "XGBoost": (train_xgboost, MODEL_RESULT_KEYS["XGBoost"]),
+    }
+    selected = st.selectbox("Model", list(trainers))
     dataset = get_session_dataset()
     if dataset is None:
         return
     show_model_storage(dataset)
 
-    trainer, result_key = (
-        (train_baseline, "decision_tree_result") if selected == "Decision Tree"
-        else (train_random_forest, "random_forest_result")
-    )
+    trainer, result_key = trainers[selected]
     if st.button("Train Model", type="primary"):
         try:
             with st.spinner(f"Cross-validating and fitting the {selected}…"):
@@ -305,9 +341,15 @@ def render() -> None:
         if selected == "Decision Tree":
             show_tuning(result, dataset.training)
             show_results(result)
-        else:
+        elif selected == "Random Forest":
             show_random_forest(result)
             show_forest_tuning(result, dataset.training)
+        elif selected in (GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME):
+            st.markdown("**Best parameters by mean CV macro F1**")
+            st.write(result.search.best_params_)
+            st.dataframe(result.top_candidates().round(6), hide_index=True)
+        else:
+            show_grid_result(result)
 
 
 render()

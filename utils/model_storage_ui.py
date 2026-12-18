@@ -40,7 +40,6 @@ def show_model_storage(dataset: DatasetSplit) -> None:
                     evaluation = {
                         "training_accuracy": model.score(selected, target),
                         "feature_columns": list(recorded_feature_columns(name)),
-                        "hyperparameters": model.get_params(),
                     }
                 else:
                     model = result.model

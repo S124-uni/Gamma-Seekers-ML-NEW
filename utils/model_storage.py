@@ -38,10 +38,15 @@ class SavedModelResult:
 
 
 def artifact_paths(name: str) -> tuple[Path, Path]:
-    """Use fixed local names for the four supported configurations."""
+    """Use fixed local names for the supported configurations."""
     if name not in MODEL_RESULT_KEYS:
         raise ValueError("Unsupported saved model.")
     stem = name.lower().replace(" ", "_")
+    # Keep legacy exports separate from authenticated workspace files.
+    if name == GAUSSIAN_NB_ALL_NAME:
+        stem = "gaussian_nb_all"
+    elif name == GAUSSIAN_NB_SELECTED_NAME:
+        stem = "gaussian_nb_selected"
     return MODEL_DIRECTORY / f"{stem}.joblib", MODEL_DIRECTORY / f"{stem}.json"
 
 
@@ -62,12 +67,13 @@ def compatibility(
             "drop_columns": ["Unnamed: 0"],
             "drop_exact_duplicates": True,
             "missing_values": "reject",
-            "scaling": None,
+            "scaling": "StandardScaler" if name == "SVM" else None,
             "test_size": TEST_SIZE,
             "random_state": RANDOM_STATE,
             "stratify": "target",
         },
         "versions": {
+            **({"xgboost": version("xgboost")} if name == "XGBoost" else {}),
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
             **{package: version(package) for package in ("scikit-learn", "joblib", "numpy", "scipy", "pandas")},
         },
@@ -81,8 +87,6 @@ def recorded_evaluation(result) -> dict:
     evaluation = {field: getattr(result, field) for field in RESULT_FIELDS if hasattr(result, field)}
     if hasattr(result, "feature_columns"):
         evaluation["feature_columns"] = list(result.feature_columns)
-    if hasattr(result, "model"):
-        evaluation["hyperparameters"] = result.model.get_params()
     if hasattr(result, "folds"):
         evaluation["folds"] = [asdict(fold) for fold in result.folds]
     if hasattr(result, "top_candidates"):
@@ -136,12 +140,24 @@ def _trust_key(create: bool = False) -> bytes:
     return key
 
 
+def _parameters(name: str, model) -> dict:
+    """Represent pipeline steps and the XGBoost missing sentinel in strict JSON."""
+    if name == "SVM":
+        return {"steps": [
+            [key, type(step).__name__, step.get_params()] for key, step in model.steps
+        ]}
+    parameters = model.get_params()
+    if name == "XGBoost" and parameters["missing"] != parameters["missing"]:
+        parameters["missing"] = "NaN"
+    return parameters
+
+
 def _validate_model(name: str, model, parameters: dict) -> None:
     expected = recorded_model(name)
     is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
-    if type(model) is not type(expected) or (not is_gaussian_nb and parameters != expected.get_params()):
+    if type(model) is not type(expected) or (not is_gaussian_nb and parameters != _parameters(name, expected)):
         raise ValueError("The estimator or hyperparameters do not match the recorded configuration.")
-    if parameters != model.get_params():
+    if parameters != _parameters(name, model):
         raise ValueError("Recorded hyperparameters do not match the fitted estimator.")
     check_is_fitted(model)
     expected_features = recorded_feature_columns(name)
@@ -155,7 +171,7 @@ def _validate_model(name: str, model, parameters: dict) -> None:
 def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
     """Write a compressed joblib artifact and a signed metadata sidecar."""
     path, sidecar = artifact_paths(name)
-    parameters = model.get_params()
+    parameters = _parameters(name, model)
     _validate_model(name, model, parameters)
     feature_order = tuple(model.feature_names_in_)
     buffer = BytesIO()
@@ -163,7 +179,7 @@ def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
     artifact = buffer.getvalue()
     saved_evaluation = dict(evaluation)
     saved_evaluation.setdefault("feature_columns", list(feature_order))
-    saved_evaluation.setdefault("hyperparameters", parameters)
+    saved_evaluation["hyperparameters"] = parameters
     metadata = {
         **compatibility(name, fingerprint, feature_order),
         "hyperparameters": parameters,
@@ -224,7 +240,7 @@ def load_model(name: str, fingerprint: str) -> SavedModelResult:
     is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
     if (
         not isinstance(parameters, dict)
-        or (not is_gaussian_nb and parameters != recorded_model(name).get_params())
+        or (not is_gaussian_nb and parameters != _parameters(name, recorded_model(name)))
         or not isinstance(metadata.get("evaluation"), dict)
         or (
             is_gaussian_nb
