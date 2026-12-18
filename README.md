@@ -2,7 +2,9 @@
 
 Gamma Seekers is a university machine learning project about distinguishing gamma-ray events from hadron events. It uses the [MAGIC Gamma Telescope dataset](https://archive.ics.uci.edu/dataset/159/magic%2Bgamma%2Btelescope), which contains 19,020 simulated events described by 10 features.
 
-The Streamlit app supports Decision Tree, Random Forest, SVM and XGBoost. The four baseline and tuned tree configurations are bundled. Feature Importance covers these tree configurations.
+The Streamlit app supports Decision Tree, Random Forest, Gaussian Naive Bayes, SVM and XGBoost. The submission includes four tree configurations and two Gaussian Naive Bayes models. Feature Importance covers the tree configurations.
+
+Both Gaussian Naive Bayes models use the same training rows. The seven-feature configuration omits fLength, fConc and fConc1. The loader uses the compatible Python 3.11 exports in `saved_models/submission/`. The earlier Python 3.13 exports remain in `saved_models/` for reference.
 
 ## Train SVM and XGBoost
 

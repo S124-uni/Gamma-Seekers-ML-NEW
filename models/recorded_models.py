@@ -1,10 +1,17 @@
-"""Reconstruct the recorded configurations for model diagnostics."""
+"""Reconstruct the recorded model configurations for diagnostics and storage."""
 
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.naive_bayes import GaussianNB
 from sklearn.tree import DecisionTreeClassifier
 
 from models.svm import build_svm
 from models.xgboost_model import build_xgboost
+from models.naive_bayes import (
+    ALL_FEATURES,
+    GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_NAME,
+    NOTEBOOK_SELECTED_FEATURES,
+)
 from utils.preprocessing import RANDOM_STATE
 
 
@@ -23,4 +30,20 @@ def recorded_model(name: str):
             random_state=RANDOM_STATE, n_jobs=1, n_estimators=200, max_depth=None,
             min_samples_split=5, min_samples_leaf=1, max_features="sqrt",
         ),
+        GAUSSIAN_NB_ALL_NAME: lambda: GaussianNB(var_smoothing=10 ** -7.5),
+        GAUSSIAN_NB_SELECTED_NAME: lambda: GaussianNB(var_smoothing=1e-6),
     }[name]()
+
+
+def recorded_feature_columns(name: str) -> tuple[str, ...]:
+    """Return the fixed feature order associated with a recorded model identity."""
+    if name == GAUSSIAN_NB_ALL_NAME:
+        return ALL_FEATURES
+    if name == GAUSSIAN_NB_SELECTED_NAME:
+        return NOTEBOOK_SELECTED_FEATURES
+    if name in {
+        "SVM", "XGBoost", "Baseline Decision Tree", "Tuned Decision Tree",
+        "Baseline Random Forest", "Tuned Random Forest",
+    }:
+        return ALL_FEATURES
+    raise ValueError("Unsupported recorded model.")

@@ -7,6 +7,7 @@ from io import BytesIO
 import pandas as pd
 import streamlit as st
 
+from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
 from utils.preprocessing import DATA_PATH, clean_dataset, separate_features_target, split_dataset
 
 
@@ -19,6 +20,8 @@ MODEL_RESULT_KEYS = {
     "Tuned Random Forest": "tuned_random_forest_result",
     "SVM": "svm_result",
     "XGBoost": "xgboost_result",
+    GAUSSIAN_NB_ALL_NAME: "gaussian_nb_all_result",
+    GAUSSIAN_NB_SELECTED_NAME: "gaussian_nb_selected_result",
 }
 # Register any future model or report state here if it depends on the dataset.
 DATASET_DEPENDENT_KEYS = (

@@ -15,8 +15,9 @@ from threading import Lock
 import joblib
 from sklearn.utils.validation import check_is_fitted
 
-from models.recorded_models import recorded_model
-from utils.preprocessing import FEATURE_COLUMNS, RANDOM_STATE, TARGET_ENCODING, TEST_SIZE
+from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
+from models.recorded_models import recorded_feature_columns, recorded_model
+from utils.preprocessing import RANDOM_STATE, TARGET_ENCODING, TEST_SIZE
 from utils.session_dataset import MODEL_RESULT_KEYS
 
 
@@ -41,16 +42,26 @@ def artifact_paths(name: str) -> tuple[Path, Path]:
     if name not in MODEL_RESULT_KEYS:
         raise ValueError("Unsupported saved model.")
     stem = name.lower().replace(" ", "_")
+    # Keep legacy exports separate from authenticated workspace files.
+    if name == GAUSSIAN_NB_ALL_NAME:
+        stem = "gaussian_nb_all"
+    elif name == GAUSSIAN_NB_SELECTED_NAME:
+        stem = "gaussian_nb_selected"
     return MODEL_DIRECTORY / f"{stem}.joblib", MODEL_DIRECTORY / f"{stem}.json"
 
 
-def compatibility(name: str, fingerprint: str) -> dict:
+def compatibility(
+    name: str, fingerprint: str, feature_order: tuple[str, ...] | None = None
+) -> dict:
     """Describe the dataset, schema, and runtime expected by a stored model."""
+    expected_order = recorded_feature_columns(name)
+    if feature_order is not None and tuple(feature_order) != expected_order:
+        raise ValueError("The model feature order does not match its recorded configuration.")
     return {
         "format_version": 1,
         "model_name": name,
         "dataset_fingerprint": fingerprint,
-        "feature_order": list(FEATURE_COLUMNS),
+        "feature_order": list(expected_order),
         "target_encoding": TARGET_ENCODING,
         "preprocessing": {
             "drop_columns": ["Unnamed: 0"],
@@ -74,6 +85,8 @@ def recorded_evaluation(result) -> dict:
     if isinstance(result, SavedModelResult):
         return dict(result.evaluation)
     evaluation = {field: getattr(result, field) for field in RESULT_FIELDS if hasattr(result, field)}
+    if hasattr(result, "feature_columns"):
+        evaluation["feature_columns"] = list(result.feature_columns)
     if hasattr(result, "folds"):
         evaluation["folds"] = [asdict(fold) for fold in result.folds]
     if hasattr(result, "top_candidates"):
@@ -141,11 +154,15 @@ def _parameters(name: str, model) -> dict:
 
 def _validate_model(name: str, model, parameters: dict) -> None:
     expected = recorded_model(name)
-    if type(model) is not type(expected) or parameters != _parameters(name, expected):
+    is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+    if type(model) is not type(expected) or (not is_gaussian_nb and parameters != _parameters(name, expected)):
         raise ValueError("The estimator or hyperparameters do not match the recorded configuration.")
+    if parameters != _parameters(name, model):
+        raise ValueError("Recorded hyperparameters do not match the fitted estimator.")
     check_is_fitted(model)
+    expected_features = recorded_feature_columns(name)
     if (
-        tuple(getattr(model, "feature_names_in_", ())) != FEATURE_COLUMNS
+        tuple(getattr(model, "feature_names_in_", ())) != expected_features
         or set(getattr(model, "classes_", ())) != set(TARGET_ENCODING.values())
     ):
         raise ValueError("The fitted estimator's feature order or encoded classes are incompatible.")
@@ -156,13 +173,17 @@ def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
     path, sidecar = artifact_paths(name)
     parameters = _parameters(name, model)
     _validate_model(name, model, parameters)
+    feature_order = tuple(model.feature_names_in_)
     buffer = BytesIO()
     joblib.dump(model, buffer, compress=3)
     artifact = buffer.getvalue()
+    saved_evaluation = dict(evaluation)
+    saved_evaluation.setdefault("feature_columns", list(feature_order))
+    saved_evaluation["hyperparameters"] = parameters
     metadata = {
-        **compatibility(name, fingerprint),
+        **compatibility(name, fingerprint, feature_order),
         "hyperparameters": parameters,
-        "evaluation": evaluation,
+        "evaluation": saved_evaluation,
         "artifact_sha256": sha256(artifact).hexdigest(),
     }
     payload = _json_bytes(metadata)
@@ -211,15 +232,28 @@ def load_model(name: str, fingerprint: str) -> SavedModelResult:
             expected_signature.encode("ascii"), signature.encode("utf-8")
         ):
             raise ValueError("Saved model metadata failed local authentication.")
-    for field, value in compatibility(name, fingerprint).items():
+    expected_compatibility = compatibility(name, fingerprint)
+    for field, value in expected_compatibility.items():
         if metadata.get(field) != value:
             raise ValueError(f"Saved model is incompatible or stale ({field} differs).")
     parameters = metadata.get("hyperparameters")
-    if parameters != _parameters(name, recorded_model(name)) or not isinstance(metadata.get("evaluation"), dict):
+    is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+    if (
+        not isinstance(parameters, dict)
+        or (not is_gaussian_nb and parameters != _parameters(name, recorded_model(name)))
+        or not isinstance(metadata.get("evaluation"), dict)
+        or (
+            is_gaussian_nb
+            and (
+                metadata["evaluation"].get("feature_columns") != expected_compatibility["feature_order"]
+                or metadata["evaluation"].get("hyperparameters") != parameters
+            )
+        )
+    ):
         raise ValueError("Saved hyperparameters or evaluation metadata are incompatible.")
     artifact = path.read_bytes()
     if sha256(artifact).hexdigest() != metadata.get("artifact_sha256"):
         raise ValueError("Saved model bytes failed the integrity check.")
     model = joblib.load(BytesIO(artifact))
-    _validate_model(name, model, _parameters(name, model))
+    _validate_model(name, model, parameters)
     return SavedModelResult(model, metadata["evaluation"])

@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from models.recorded_models import recorded_model
+from models.recorded_models import recorded_feature_columns, recorded_model
 from project_pages import MODEL_COMPARISON
 from utils.model_evaluation import roc_metrics
 from utils.model_storage import SavedModelResult
@@ -71,7 +71,7 @@ def show_roc_chart(curves: dict) -> None:
     frames.append(pd.DataFrame({
         "FPR": [0, 1], "TPR": [0, 1], "Order": [0, 1], "Curve": reference, "Style": "Reference",
     }))
-    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544"]))
+    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544", "#565D1C", "#C34091"]))
     st.vega_lite_chart(pd.concat(frames, ignore_index=True), {
         "height": 390,
         "mark": {"type": "line", "strokeWidth": 2.5, "clip": True},
@@ -114,8 +114,13 @@ def show_roc_evaluation(dataset: DatasetSplit, results: dict) -> None:
             with st.spinner("Evaluating ROC curves on the shared held-out split…"):
                 for name in pending:
                     fitted = models[name]
-                    estimator = fitted if fitted is not None else recorded_model(name).fit(*dataset.training)
-                    reports[name] = (fitted, roc_metrics(estimator, *dataset.test))
+                    columns = list(recorded_feature_columns(name))
+                    estimator = fitted
+                    if estimator is None:
+                        x_train, y_train = dataset.training
+                        estimator = recorded_model(name).fit(x_train[columns], y_train)
+                    x_test, y_test = dataset.test
+                    reports[name] = (fitted, roc_metrics(estimator, x_test[columns], y_test))
         except ValueError as error:
             st.error(f"ROC evaluation could not finish. {error}")
     st.session_state["roc_model_reports"] = reports

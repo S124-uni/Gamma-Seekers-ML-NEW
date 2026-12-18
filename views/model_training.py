@@ -1,3 +1,5 @@
+from functools import partial
+
 import pandas as pd
 import streamlit as st
 
@@ -13,6 +15,10 @@ from models.random_forest import (
     TunedRandomForestResult,
     train_baseline as train_random_forest,
     tune_random_forest,
+)
+from models.naive_bayes import (
+    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_NAME, tune_gaussian_nb,
 )
 from models.svm import train_svm
 from models.xgboost_model import train_xgboost
@@ -302,6 +308,13 @@ def render() -> None:
     trainers = {
         "Decision Tree": (train_baseline, "decision_tree_result"),
         "Random Forest": (train_random_forest, "random_forest_result"),
+        GAUSSIAN_NB_ALL_NAME: (
+            partial(tune_gaussian_nb, feature_columns=ALL_FEATURES), MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_NAME],
+        ),
+        GAUSSIAN_NB_SELECTED_NAME: (
+            partial(tune_gaussian_nb, feature_columns=NOTEBOOK_SELECTED_FEATURES),
+            MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_NAME],
+        ),
         "SVM": (train_svm, MODEL_RESULT_KEYS["SVM"]),
         "XGBoost": (train_xgboost, MODEL_RESULT_KEYS["XGBoost"]),
     }
@@ -331,6 +344,10 @@ def render() -> None:
         elif selected == "Random Forest":
             show_random_forest(result)
             show_forest_tuning(result, dataset.training)
+        elif selected in (GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME):
+            st.markdown("**Best parameters by mean CV macro F1**")
+            st.write(result.search.best_params_)
+            st.dataframe(result.top_candidates().round(6), hide_index=True)
         else:
             show_grid_result(result)
 
