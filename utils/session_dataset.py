@@ -7,6 +7,7 @@ from io import BytesIO
 import pandas as pd
 import streamlit as st
 
+from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
 from utils.preprocessing import DATA_PATH, clean_dataset, separate_features_target, split_dataset
 
 
@@ -17,6 +18,8 @@ MODEL_RESULT_KEYS = {
     "Tuned Decision Tree": "tuned_decision_tree_result",
     "Baseline Random Forest": "random_forest_result",
     "Tuned Random Forest": "tuned_random_forest_result",
+    GAUSSIAN_NB_ALL_NAME: "gaussian_nb_all_result",
+    GAUSSIAN_NB_SELECTED_NAME: "gaussian_nb_selected_result",
 }
 # Register any future model or report state here if it depends on the dataset.
 DATASET_DEPENDENT_KEYS = (
@@ -87,5 +90,7 @@ def get_session_dataset() -> DatasetSplit | None:
         return None
 
     snapshot = DatasetSplit(fingerprint, (x_train, y_train), (x_test, y_test))
+    st.session_state[DATASET_KEY] = snapshot
+    return snapshotnt, (x_train, y_train), (x_test, y_test))
     st.session_state[DATASET_KEY] = snapshot
     return snapshot
