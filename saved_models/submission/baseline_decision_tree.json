@@ -1,0 +1,200 @@
+{
+  "metadata": {
+    "artifact_sha256": "5d0e5c35377a6cfe9a1566812508c5dd3d80ab60a9e116287f18e820ebac43a5",
+    "dataset_fingerprint": "72ab37801ae60a59aebe14fab8d9f95d495f08a6f7d8a9969b636cd4b336f1b8",
+    "evaluation": {
+      "accuracy_mean": 0.8153095348033014,
+      "accuracy_std": 0.006472644443803807,
+      "duration_seconds": 0.9293016000010539,
+      "feature_importance": [
+        0.23560824005700232,
+        0.09060016778035566,
+        0.10240211544823,
+        0.040100344054074546,
+        0.04632878081747829,
+        0.04211133404508284,
+        0.06103588424388345,
+        0.03824926696120768,
+        0.27420133612787834,
+        0.06936253046480687
+      ],
+      "folds": [
+        {
+          "gamma": {
+            "fn": 254,
+            "fp": 252,
+            "tp": 1472
+          },
+          "hadron": {
+            "fn": 252,
+            "fp": 254,
+            "tp": 669
+          },
+          "training_records": 10586
+        },
+        {
+          "gamma": {
+            "fn": 235,
+            "fp": 229,
+            "tp": 1492
+          },
+          "hadron": {
+            "fn": 229,
+            "fp": 235,
+            "tp": 691
+          },
+          "training_records": 10586
+        },
+        {
+          "gamma": {
+            "fn": 222,
+            "fp": 251,
+            "tp": 1505
+          },
+          "hadron": {
+            "fn": 251,
+            "fp": 222,
+            "tp": 669
+          },
+          "training_records": 10586
+        },
+        {
+          "gamma": {
+            "fn": 254,
+            "fp": 243,
+            "tp": 1472
+          },
+          "hadron": {
+            "fn": 243,
+            "fp": 254,
+            "tp": 677
+          },
+          "training_records": 10587
+        },
+        {
+          "gamma": {
+            "fn": 256,
+            "fp": 248,
+            "tp": 1470
+          },
+          "hadron": {
+            "fn": 248,
+            "fp": 256,
+            "tp": 672
+          },
+          "training_records": 10587
+        }
+      ],
+      "held_out": {
+        "accuracy": 0.8095909732016925,
+        "correct": 4592,
+        "incorrect": 1080,
+        "matrix": [
+          [
+            3181,
+            519
+          ],
+          [
+            561,
+            1411
+          ]
+        ],
+        "report": {
+          "Gamma (0)": {
+            "f1-score": 0.8548777210427304,
+            "precision": 0.850080171031534,
+            "recall": 0.8597297297297297,
+            "support": 3700.0
+          },
+          "Hadron (1)": {
+            "f1-score": 0.7232188621219887,
+            "precision": 0.7310880829015544,
+            "recall": 0.7155172413793104,
+            "support": 1972.0
+          },
+          "accuracy": 0.8095909732016925,
+          "macro avg": {
+            "f1-score": 0.7890482915823596,
+            "precision": 0.7905841269665441,
+            "recall": 0.7876234855545201,
+            "support": 5672.0
+          },
+          "weighted avg": {
+            "f1-score": 0.8091035197395388,
+            "precision": 0.8087098611245664,
+            "recall": 0.8095909732016925,
+            "support": 5672.0
+          }
+        }
+      },
+      "macro_f1_mean": 0.7964013675614947,
+      "macro_f1_std": 0.0067939784614410945,
+      "roc": {
+        "auc": 0.7876234855545201,
+        "fpr": [
+          0.0,
+          0.14027027027027028,
+          1.0
+        ],
+        "tpr": [
+          0.0,
+          0.7155172413793104,
+          1.0
+        ]
+      },
+      "training_accuracy": 1.0
+    },
+    "feature_order": [
+      "fLength",
+      "fWidth",
+      "fSize",
+      "fConc",
+      "fConc1",
+      "fAsym",
+      "fM3Long",
+      "fM3Trans",
+      "fAlpha",
+      "fDist"
+    ],
+    "format_version": 1,
+    "hyperparameters": {
+      "ccp_alpha": 0.0,
+      "class_weight": null,
+      "criterion": "gini",
+      "max_depth": null,
+      "max_features": null,
+      "max_leaf_nodes": null,
+      "min_impurity_decrease": 0.0,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "min_weight_fraction_leaf": 0.0,
+      "monotonic_cst": null,
+      "random_state": 42,
+      "splitter": "best"
+    },
+    "model_name": "Baseline Decision Tree",
+    "preprocessing": {
+      "drop_columns": [
+        "Unnamed: 0"
+      ],
+      "drop_exact_duplicates": true,
+      "missing_values": "reject",
+      "random_state": 42,
+      "scaling": null,
+      "stratify": "target",
+      "test_size": 0.3
+    },
+    "target_encoding": {
+      "g": 0,
+      "h": 1
+    },
+    "versions": {
+      "joblib": "1.6.0",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "python": "3.11",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.17.1"
+    }
+  }
+}

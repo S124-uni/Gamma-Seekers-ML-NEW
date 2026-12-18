@@ -1,0 +1,22 @@
+"""Reconstruct the four recorded configurations for model diagnostics."""
+
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+from utils.preprocessing import RANDOM_STATE
+
+
+def recorded_model(name: str):
+    """Create an unfitted estimator using the original baseline or search winner."""
+    return {
+        "Baseline Decision Tree": lambda: DecisionTreeClassifier(random_state=RANDOM_STATE),
+        "Tuned Decision Tree": lambda: DecisionTreeClassifier(
+            random_state=RANDOM_STATE, criterion="gini", max_depth=10,
+            min_samples_split=20, min_samples_leaf=2,
+        ),
+        "Baseline Random Forest": lambda: RandomForestClassifier(random_state=RANDOM_STATE),
+        "Tuned Random Forest": lambda: RandomForestClassifier(
+            random_state=RANDOM_STATE, n_jobs=1, n_estimators=200, max_depth=None,
+            min_samples_split=5, min_samples_leaf=1, max_features="sqrt",
+        ),
+    }[name]()

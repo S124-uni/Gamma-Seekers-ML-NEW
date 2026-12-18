@@ -20,6 +20,7 @@ FEATURE_COLUMNS = (
 TARGET_COLUMN = "class"
 TARGET_ENCODING = {"g": 0, "h": 1}
 RANDOM_STATE = 42
+TEST_SIZE = 0.30
 
 
 def load_dataset(path: str | Path = DATA_PATH) -> pd.DataFrame:
@@ -71,7 +72,7 @@ def split_dataset(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """Return X_train, X_test, y_train, and y_test using the shared stratified 70/30 split."""
     return train_test_split(
-        features, target, test_size=0.30, random_state=RANDOM_STATE, stratify=target
+        features, target, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=target
     )
 
 

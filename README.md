@@ -2,7 +2,7 @@
 
 Gamma Seekers is a university machine learning project about distinguishing gamma-ray events from hadron events. It uses the [MAGIC Gamma Telescope dataset](https://archive.ics.uci.edu/dataset/159/magic%2Bgamma%2Btelescope), which contains 19,020 simulated events described by 10 features.
 
-The current Streamlit application includes a homepage, a shared sidebar, and five development pages for Dataset Exploration, Model Training, Model Comparison, Feature Importance, and Prediction. The app currently runs without a local dataset or trained models.
+The Streamlit app includes the Decision Tree and Random Forest baselines and tuned configurations, model comparison, prediction, ROC/AUC, and feature importance. The reviewed fitted models are bundled with the submission.
 
 ## Project structure
 
@@ -13,12 +13,12 @@ The current Streamlit application includes a homepage, a shared sidebar, and fiv
 | `views/` | One Python file for each of the six pages. |
 | `assets/` | Homepage and sidebar styling. |
 | `.streamlit/config.toml` | Shared Pink & Lavender theme. |
-| `data/` | Dataset files added in later phases. |
+| `data/` | Original MAGIC CSV. |
 | `notebooks/` | Research and exploration notebooks. |
-| `models/` | Future model implementation code. |
-| `saved_models/` | Future trained model artifacts. |
-| `utils/` | Reusable project utilities added as needed. |
-| `requirements.txt` | Pinned direct application dependency. |
+| `models/` | Estimators and recorded configurations. |
+| `saved_models/submission/` | Reviewed joblib files and evaluation metadata. |
+| `utils/` | Shared preprocessing, evaluation, and model storage. |
+| `requirements.txt` | Pinned model runtime and app dependencies. |
 
 ## Run locally
 
@@ -43,6 +43,26 @@ python3.11 -m venv .venv
 ```
 
 Open `http://localhost:8501` or the local URL printed by Streamlit. Press **Ctrl+C** in the terminal to stop the server.
+
+## Load the submitted models
+
+In **Model Training → Saved Models**, select a configuration and click **Load Saved Model**. Repeat for any other models you want to compare. Prediction, Model Comparison, ROC/AUC, and Feature Importance use the loaded estimators without fitting.
+
+Use a reviewed project checkout that includes `saved_models/submission/`, `utils/submission_artifacts.py`, and the original `data/telescope_data.csv`. The loader checks each bundled metadata file against a SHA-256 digest pinned in the reviewed code. It then checks the model bytes, CSV fingerprint, feature order, target encoding, parameters, and library versions before deserializing. The reviewed checkout is the trust anchor. Keep the digest pins and the artifacts together when distributing a release.
+
+The **Save Model** action writes personal artifacts under `saved_models/`, outside the submission subdirectory. Their local signing key and files are Git-ignored. A local pair takes precedence and must authenticate with its own workspace key. Use a clean checkout to test the bundled artifacts. The submitted files require no signing secret.
+
+For **Streamlit Community Cloud**, deploy `app.py` from the reviewed branch and select **Python 3.11** in Advanced settings. Keep the submitted artifacts, pinned digest module, CSV, and requirements in that branch. Keep the CSV byte-identical across platforms because the loader verifies its SHA-256 fingerprint. [Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+
+## Normalization
+
+Following slide 22 of the Random Forest lecture, Decision Tree and Random Forest use the ten features in their original units. Their split decisions depend on the ordering of feature values. Feature-wise scaling is unnecessary for these estimators, and their saved thresholds assume the original units.
+
+For scale-sensitive models, apply the normalization required by the assignment inside a scikit-learn pipeline. During cross-validation, the scaler fits only on each training fold. During the final fit, it fits only on the full training partition. Apply the fitted pipeline to validation, held-out, and prediction inputs. This keeps learned scaling statistics out of the held-out set.
+
+## Tuning results
+
+The [tuning record](docs/tree-tuning-results.md) preserves the available original search summaries and top ten candidates. Bundled tuned sidecars contain fixed-configuration CV for the recorded winners and their held-out metrics. Future searches can export every candidate and per-fold result using **Download full search results** in the tuning panel. Saving a model from a live search also includes that full export in its metadata.
 
 ## Git workflow for three team members
 

@@ -1,0 +1,45 @@
+"""Streamlit controls for model artifacts."""
+
+import streamlit as st
+
+from models.recorded_models import recorded_model
+from utils.model_storage import load_model, recorded_evaluation, save_model
+from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_results
+
+
+def show_model_storage(dataset: DatasetSplit) -> None:
+    """Save the selected configuration or load its authenticated local artifact."""
+    with st.expander("Saved Models"):
+        name = st.selectbox("Saved model configuration", list(MODEL_RESULT_KEYS))
+        st.caption("Load uses a local artifact without fitting. Save can fit the recorded configuration if needed.")
+        load, save = st.columns(2)
+        if load.button("Load Saved Model"):
+            try:
+                result = load_model(name, dataset.fingerprint)
+            except (OSError, ValueError, EOFError) as error:
+                st.error(f"Could not load {name}. {error}")
+            else:
+                st.session_state.setdefault("loaded_model_results", {})[name] = result
+                for field, key in (("held_out", "prediction_model_reports"), ("roc", "roc_model_reports")):
+                    if field in result.evaluation:
+                        st.session_state.setdefault(key, {})[name] = (result.model, result.evaluation[field])
+                st.success(f"{name} loaded. It is available on the prediction and diagnostics pages.")
+        if save.button("Save Model"):
+            try:
+                result = get_model_results().get(name)
+                if result is None:
+                    with st.spinner("Fitting the recorded configuration on training rows…"):
+                        model = recorded_model(name).fit(*dataset.training)
+                    evaluation = {"training_accuracy": model.score(*dataset.training)}
+                else:
+                    model = result.model
+                    evaluation = recorded_evaluation(result)
+                for field, key in (("held_out", "prediction_model_reports"), ("roc", "roc_model_reports")):
+                    cached = st.session_state.get(key, {}).get(name)
+                    if cached is not None and cached[0] is model:
+                        evaluation[field] = cached[1]
+                path = save_model(name, model, dataset.fingerprint, evaluation)
+            except (OSError, ValueError) as error:
+                st.error(f"Could not save {name}. {error}")
+            else:
+                st.success(f"Saved {path.name}.")
