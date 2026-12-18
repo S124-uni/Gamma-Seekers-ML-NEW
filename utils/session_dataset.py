@@ -17,6 +17,8 @@ MODEL_RESULT_KEYS = {
     "Tuned Decision Tree": "tuned_decision_tree_result",
     "Baseline Random Forest": "random_forest_result",
     "Tuned Random Forest": "tuned_random_forest_result",
+    "SVM": "svm_result",
+    "XGBoost": "xgboost_result",
 }
 # Register any future model or report state here if it depends on the dataset.
 DATASET_DEPENDENT_KEYS = (

@@ -12,10 +12,16 @@ REPORT_NAMES = [f"{CLASS_NAMES[label]} ({label})" for label in CLASS_LABELS]
 
 
 def roc_metrics(model, features: pd.DataFrame, actual: pd.Series) -> dict:
-    """Return the held-out ROC and AUC using Hadron (1) probability scores."""
+    """Return the held-out ROC and AUC using Hadron (1) scores."""
     positive = TARGET_ENCODING["h"]
     positive_column = list(model.classes_).index(positive)
-    scores = model.predict_proba(features)[:, positive_column]
+    if hasattr(model, "predict_proba"):
+        scores = model.predict_proba(features)[:, positive_column]
+    else:
+        # Binary SVC margins point toward classes_[1].
+        scores = model.decision_function(features)
+        if positive_column == 0:
+            scores = -scores
     is_hadron = actual.eq(positive)
     false_positive_rate, true_positive_rate, _ = roc_curve(is_hadron, scores, pos_label=True)
     return {

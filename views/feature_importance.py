@@ -64,7 +64,7 @@ def render() -> None:
     if dataset is None:
         return
 
-    selected = st.selectbox("Model", list(MODEL_RESULT_KEYS))
+    selected = st.selectbox("Model", [name for name in MODEL_RESULT_KEYS if name not in ("SVM", "XGBoost")])
     result = get_model_results().get(selected)
     fitted = result.model if result is not None else None
     reports = st.session_state.setdefault("feature_importance_reports", {})

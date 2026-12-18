@@ -71,7 +71,7 @@ def show_roc_chart(curves: dict) -> None:
     frames.append(pd.DataFrame({
         "FPR": [0, 1], "TPR": [0, 1], "Order": [0, 1], "Curve": reference, "Style": "Reference",
     }))
-    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A"]))
+    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544"]))
     st.vega_lite_chart(pd.concat(frames, ignore_index=True), {
         "height": 390,
         "mark": {"type": "line", "strokeWidth": 2.5, "clip": True},

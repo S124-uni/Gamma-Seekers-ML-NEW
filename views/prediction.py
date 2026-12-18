@@ -66,7 +66,7 @@ def show_test_sample(model, event: pd.DataFrame, actual_class: int) -> None:
                 "Class": [CLASS_NAMES[label] for label in model.classes_],
                 "Prediction Probability": [f"{value:.2%}" for value in probabilities],
             }).set_index("Class"))
-            st.caption("Tree probabilities use leaf class proportions. A forest averages these across its trees.")
+            st.caption("Probabilities are shown in the fitted classifier class order.")
 
 
 def evaluate_test_set(model, x_test: pd.DataFrame, y_test: pd.Series) -> dict:
@@ -156,7 +156,7 @@ def show_test_evaluation(model, models: dict, test: Partition) -> None:
 
 
 def render() -> None:
-    """Show manual prediction and held-out evaluation for the session's fitted tree."""
+    """Show manual prediction and held-out evaluation for the selected session model."""
     st.title(PREDICTION.title)
     st.write(PREDICTION.description)
     dataset = get_session_dataset()

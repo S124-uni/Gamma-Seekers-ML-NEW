@@ -37,7 +37,7 @@ class SavedModelResult:
 
 
 def artifact_paths(name: str) -> tuple[Path, Path]:
-    """Use fixed local names for the four supported configurations."""
+    """Use fixed local names for the supported configurations."""
     if name not in MODEL_RESULT_KEYS:
         raise ValueError("Unsupported saved model.")
     stem = name.lower().replace(" ", "_")
@@ -56,12 +56,13 @@ def compatibility(name: str, fingerprint: str) -> dict:
             "drop_columns": ["Unnamed: 0"],
             "drop_exact_duplicates": True,
             "missing_values": "reject",
-            "scaling": None,
+            "scaling": "StandardScaler" if name == "SVM" else None,
             "test_size": TEST_SIZE,
             "random_state": RANDOM_STATE,
             "stratify": "target",
         },
         "versions": {
+            **({"xgboost": version("xgboost")} if name == "XGBoost" else {}),
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
             **{package: version(package) for package in ("scikit-learn", "joblib", "numpy", "scipy", "pandas")},
         },
@@ -126,9 +127,21 @@ def _trust_key(create: bool = False) -> bytes:
     return key
 
 
+def _parameters(name: str, model) -> dict:
+    """Represent pipeline steps and the XGBoost missing sentinel in strict JSON."""
+    if name == "SVM":
+        return {"steps": [
+            [key, type(step).__name__, step.get_params()] for key, step in model.steps
+        ]}
+    parameters = model.get_params()
+    if name == "XGBoost" and parameters["missing"] != parameters["missing"]:
+        parameters["missing"] = "NaN"
+    return parameters
+
+
 def _validate_model(name: str, model, parameters: dict) -> None:
     expected = recorded_model(name)
-    if type(model) is not type(expected) or parameters != expected.get_params():
+    if type(model) is not type(expected) or parameters != _parameters(name, expected):
         raise ValueError("The estimator or hyperparameters do not match the recorded configuration.")
     check_is_fitted(model)
     if (
@@ -141,7 +154,7 @@ def _validate_model(name: str, model, parameters: dict) -> None:
 def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
     """Write a compressed joblib artifact and a signed metadata sidecar."""
     path, sidecar = artifact_paths(name)
-    parameters = model.get_params()
+    parameters = _parameters(name, model)
     _validate_model(name, model, parameters)
     buffer = BytesIO()
     joblib.dump(model, buffer, compress=3)
@@ -202,11 +215,11 @@ def load_model(name: str, fingerprint: str) -> SavedModelResult:
         if metadata.get(field) != value:
             raise ValueError(f"Saved model is incompatible or stale ({field} differs).")
     parameters = metadata.get("hyperparameters")
-    if parameters != recorded_model(name).get_params() or not isinstance(metadata.get("evaluation"), dict):
+    if parameters != _parameters(name, recorded_model(name)) or not isinstance(metadata.get("evaluation"), dict):
         raise ValueError("Saved hyperparameters or evaluation metadata are incompatible.")
     artifact = path.read_bytes()
     if sha256(artifact).hexdigest() != metadata.get("artifact_sha256"):
         raise ValueError("Saved model bytes failed the integrity check.")
     model = joblib.load(BytesIO(artifact))
-    _validate_model(name, model, model.get_params())
+    _validate_model(name, model, _parameters(name, model))
     return SavedModelResult(model, metadata["evaluation"])
