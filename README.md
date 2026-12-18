@@ -2,15 +2,24 @@
 
 Gamma Seekers is a university machine learning project about distinguishing gamma-ray events from hadron events. It uses the [MAGIC Gamma Telescope dataset](https://archive.ics.uci.edu/dataset/159/magic%2Bgamma%2Btelescope), which contains 19,020 simulated events described by 10 features.
 
-The Streamlit app supports Decision Tree, Random Forest, Gaussian Naive Bayes, SVM and XGBoost. The submission includes four tree configurations and two Gaussian Naive Bayes models. Feature Importance covers the tree configurations.
+The Streamlit app supports Decision Tree, Random Forest, Gaussian Naive Bayes, SVM and XGBoost. The submission includes four tree configurations, two Gaussian Naive Bayes models and baseline and tuned versions of SVM and XGBoost. Feature Importance covers the tree configurations.
 
 Both Gaussian Naive Bayes models use the same training rows. The seven-feature configuration omits fLength, fConc and fConc1. The loader uses the compatible Python 3.11 exports in `saved_models/submission/`. The earlier Python 3.13 exports remain in `saved_models/` for reference.
 
-## Train SVM and XGBoost
+## Use SVM and XGBoost
 
-Select **SVM** or **XGBoost** in **Model Training** and click **Train Model**. Both searches use the same five stratified folds on the training partition and select by Hadron F1 (class 1). Comparison reports macro F1 for all models. The SVM fits StandardScaler inside each fold and uses decision scores for ROC. XGBoost uses unscaled features and Hadron probabilities.
+Use Python 3.11 and the pinned requirements. In **Model Training ? Saved Models**, choose a baseline or tuned configuration and click **Load Saved Model**. Repeat for each model you want to compare in the same session. The ten bundled configurations load without a local key. **Prediction** shows confusion matrices and classification reports. **Model Comparison** shows cross-validation, held-out metrics and ROC curves. ROC uses only active estimators and never fits missing models.
 
-Use **Prediction / Evaluate Full Test Set** and **Model Comparison / Evaluate ROC and AUC** to compute held-out results. In **Saved Models**, select the matching configuration and click **Save Model** to retain the fitted estimator and available reports locally. Use **Load Saved Model** in a later session. The command-line equivalents are `python -m models.svm` and `python -m models.xgboost_model`. Each trains, evaluates, saves and verifies its model.
+| Configuration | Parameters | CV accuracy | CV macro F1 | Test accuracy | Test macro F1 | ROC AUC |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline SVM | C = 1 | 0.8672 | 0.8447 | 0.8665 | 0.8433 | 0.9150 |
+| Tuned SVM | C = 10 | 0.8727 | 0.8520 | 0.8718 | 0.8500 | 0.9228 |
+| Baseline XGBoost | Depth 6, 100 trees | 0.8779 | 0.8615 | 0.8805 | 0.8643 | 0.9316 |
+| Tuned XGBoost | Depth 3, 200 trees | 0.8812 | 0.8648 | 0.8815 | 0.8650 | 0.9338 |
+
+The baseline scores come from the corresponding candidates in the original five-fold searches. Both searches selected by Hadron F1 (class 1) on the training partition. SVM fits StandardScaler inside each fold and uses RBF decision scores for ROC. XGBoost uses unscaled features and Hadron probabilities. Baseline durations cover the final fit only. Tuned durations include the search.
+
+To retrain explicitly, choose the family and configuration and click **Train Model**. Use **Evaluate Full Test Set** and **Evaluate ROC and AUC** for new fits. The commands `python -m models.svm` and `python -m models.xgboost_model` rerun the tuned workflows. Earlier personal files named `svm.joblib` and `xgboost.joblib` remain separate from the new configuration-specific saves.
 
 ## Project structure
 

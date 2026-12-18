@@ -7,4 +7,8 @@ METADATA_SHA256 = {
     "tuned_random_forest.json": "92a69ba2f0e0c1deeb41b39af1b27a897f9437de51f4e02b5fe12a814e0dcbbf",
     "gaussian_nb_all.json": "5430bf7c18252e0c165162cc85f837ad4fba1bcde3ccf4fd22bbcb880e519868",
     "gaussian_nb_selected.json": "50165f43606eea6d804fa8eaae885230564ccbc31a57ea3acd03520abcd5c600",
+    "baseline_svm.json": "e106b231d7329296356ca77341cfa0e8bcaf270697642b9cdead2c0b0a023b86",
+    "tuned_svm.json": "a62b96d4ebaa7d2aaa0c6df1309a758aea53c09f07cc8eb0a1b31db09ada461b",
+    "baseline_xgboost.json": "c89e957255f9c69dcc271bc122d069c79e8c1bb92cf19399be18a5bb04c8c019",
+    "tuned_xgboost.json": "f230e0f96d5e790eb0fa175755a7326d33cd2a7722363fe45bd0c994625b5a37",
 }

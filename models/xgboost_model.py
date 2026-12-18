@@ -16,4 +16,4 @@ def train_xgboost(features, labels):
 if __name__ == "__main__":
     from utils.dataset import evaluate_and_save
 
-    evaluate_and_save("XGBoost", train_xgboost)
+    evaluate_and_save("Tuned XGBoost", train_xgboost)

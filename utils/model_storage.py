@@ -67,13 +67,13 @@ def compatibility(
             "drop_columns": ["Unnamed: 0"],
             "drop_exact_duplicates": True,
             "missing_values": "reject",
-            "scaling": "StandardScaler" if name == "SVM" else None,
+            "scaling": "StandardScaler" if name.endswith("SVM") else None,
             "test_size": TEST_SIZE,
             "random_state": RANDOM_STATE,
             "stratify": "target",
         },
         "versions": {
-            **({"xgboost": version("xgboost")} if name == "XGBoost" else {}),
+            **({"xgboost": version("xgboost")} if name.endswith("XGBoost") else {}),
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
             **{package: version(package) for package in ("scikit-learn", "joblib", "numpy", "scipy", "pandas")},
         },
@@ -142,12 +142,12 @@ def _trust_key(create: bool = False) -> bytes:
 
 def _parameters(name: str, model) -> dict:
     """Represent pipeline steps and the XGBoost missing sentinel in strict JSON."""
-    if name == "SVM":
+    if name.endswith("SVM"):
         return {"steps": [
             [key, type(step).__name__, step.get_params()] for key, step in model.steps
         ]}
     parameters = model.get_params()
-    if name == "XGBoost" and parameters["missing"] != parameters["missing"]:
+    if name.endswith("XGBoost") and parameters["missing"] != parameters["missing"]:
         parameters["missing"] = "NaN"
     return parameters
 

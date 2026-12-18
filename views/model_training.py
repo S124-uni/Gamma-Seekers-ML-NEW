@@ -20,6 +20,8 @@ from models.naive_bayes import (
     ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_NAME,
     GAUSSIAN_NB_SELECTED_NAME, tune_gaussian_nb,
 )
+from models.grid_training import train_grid
+from models.recorded_models import recorded_model
 from models.svm import train_svm
 from models.xgboost_model import train_xgboost
 from project_pages import MODEL_TRAINING
@@ -286,11 +288,12 @@ def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> Non
 def show_grid_result(result) -> None:
     search = result.search
     scores = pd.DataFrame(search.cv_results_)
-    st.markdown("**Best parameters by mean CV Hadron F1**")
-    st.write(search.best_params_)
+    if search.best_params_:
+        st.markdown("**Best parameters by mean CV Hadron F1**")
+        st.write(search.best_params_)
     st.caption("Five folds on training data. Macro F1 averages Gamma and Hadron equally.")
     st.dataframe(pd.DataFrame({
-        "Parameters": scores["params"].map(str),
+        "Parameters": scores["params"].map(lambda params: str(params) if params else "Fixed baseline"),
         "Mean CV accuracy": scores["mean_test_accuracy"],
         "Accuracy SD": scores["std_test_accuracy"],
         "Mean Hadron F1": scores["mean_test_f1"],
@@ -315,8 +318,8 @@ def render() -> None:
             partial(tune_gaussian_nb, feature_columns=NOTEBOOK_SELECTED_FEATURES),
             MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_NAME],
         ),
-        "SVM": (train_svm, MODEL_RESULT_KEYS["SVM"]),
-        "XGBoost": (train_xgboost, MODEL_RESULT_KEYS["XGBoost"]),
+        "SVM": (train_svm, MODEL_RESULT_KEYS["Tuned SVM"]),
+        "XGBoost": (train_xgboost, MODEL_RESULT_KEYS["Tuned XGBoost"]),
     }
     selected = st.selectbox("Model", list(trainers))
     dataset = get_session_dataset()
@@ -325,6 +328,13 @@ def render() -> None:
     show_model_storage(dataset)
 
     trainer, result_key = trainers[selected]
+    if selected in ("SVM", "XGBoost"):
+        variant = st.radio("Configuration", ["Tuned", "Baseline"], horizontal=True)
+        name = f"{variant} {selected}"
+        result_key = MODEL_RESULT_KEYS[name]
+        if variant == "Baseline":
+            trainer = partial(train_grid, recorded_model(name), {})
+        st.caption(f"To reuse {name} without training, select it in Saved Models.")
     if st.button("Train Model", type="primary"):
         try:
             with st.spinner(f"Cross-validating and fitting the {selected}…"):
@@ -336,6 +346,9 @@ def render() -> None:
             use_training_result(result_key)
             st.success(f"{selected} trained and ready for prediction.")
 
+    loaded = st.session_state.get("loaded_model_results", {})
+    if any(MODEL_RESULT_KEYS[n] == result_key for n in loaded):
+        return
     result = st.session_state.get(result_key)
     if result is not None:
         if selected == "Decision Tree":

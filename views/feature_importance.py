@@ -3,7 +3,7 @@ from math import fsum, isclose, isfinite
 import pandas as pd
 import streamlit as st
 
-from models.recorded_models import recorded_model
+from utils.model_storage import load_model
 from project_pages import FEATURE_IMPORTANCE
 from utils.preprocessing import FEATURE_COLUMNS
 from utils.session_dataset import MODEL_RESULT_KEYS, get_model_results, get_session_dataset
@@ -72,18 +72,18 @@ def render() -> None:
     if cached is None or cached[0] is not fitted:
         try:
             if fitted is None:
-                with st.spinner("Fitting the recorded model on the shared training partition…"):
-                    estimator = recorded_model(selected).fit(*dataset.training)
+                with st.spinner("Loading the saved model…"):
+                    estimator = load_model(selected, dataset.fingerprint).model
             else:
                 estimator = fitted
             cached = (fitted, *importance_table(estimator))
-        except ValueError as error:
+        except (OSError, ValueError, EOFError) as error:
             st.error(f"Could not calculate feature importance. {error}")
             return
         reports[selected] = cached
 
     if fitted is None:
-        st.caption("Calculated from the recorded configuration fitted on the shared training partition.")
+        st.caption("Calculated from the verified saved model.")
     show_importance(cached[1], cached[2])
 
 

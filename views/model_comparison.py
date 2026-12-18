@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from models.recorded_models import recorded_feature_columns, recorded_model
+from models.recorded_models import recorded_feature_columns
 from project_pages import MODEL_COMPARISON
 from utils.model_evaluation import roc_metrics
 from utils.model_storage import SavedModelResult
@@ -11,7 +11,7 @@ from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_res
 def show_existing_results(results: dict) -> None:
     """Display CV results and available classification reports for session models."""
     if not results:
-        st.info("Train a model to start comparing results.")
+        st.info("Load or train a model to start comparing results.")
         st.page_link("views/model_training.py", label="Go to Model Training")
         return
 
@@ -71,7 +71,7 @@ def show_roc_chart(curves: dict) -> None:
     frames.append(pd.DataFrame({
         "FPR": [0, 1], "TPR": [0, 1], "Order": [0, 1], "Curve": reference, "Style": "Reference",
     }))
-    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544", "#565D1C", "#C34091"]))
+    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544", "#14638A", "#BF5776", "#565D1C", "#C34091"]))
     st.vega_lite_chart(pd.concat(frames, ignore_index=True), {
         "height": 390,
         "mark": {"type": "line", "strokeWidth": 2.5, "clip": True},
@@ -96,17 +96,17 @@ def show_roc_chart(curves: dict) -> None:
 
 
 def show_roc_evaluation(dataset: DatasetSplit, results: dict) -> None:
-    """Reuse fitted models or fit the recorded configurations on training rows only."""
+    """Score only estimators already active in this session."""
     st.subheader("Held-out ROC curves and AUC")
     st.caption(
         f"{len(dataset.test[1]):,} test records · Positive class Hadron (1) · Negative class Gamma (0). "
-        "If a fitted model is unavailable, its recorded parameters are fitted on the training partition."
+        "Load or train models on Model Training to include them here. ROC evaluation never trains models."
     )
-    models = {name: results[name].model if name in results else None for name in MODEL_RESULT_KEYS}
+    models = {name: result.model for name, result in results.items()}
     cached = st.session_state.get("roc_model_reports", {})
     reports = {
         name: entry for name, entry in cached.items()
-        if entry[0] is models[name]
+        if name in models and entry[0] is models[name]
     }
     pending = [name for name in models if name not in reports]
     if st.button("Evaluate ROC and AUC", disabled=not pending):
@@ -115,12 +115,8 @@ def show_roc_evaluation(dataset: DatasetSplit, results: dict) -> None:
                 for name in pending:
                     fitted = models[name]
                     columns = list(recorded_feature_columns(name))
-                    estimator = fitted
-                    if estimator is None:
-                        x_train, y_train = dataset.training
-                        estimator = recorded_model(name).fit(x_train[columns], y_train)
                     x_test, y_test = dataset.test
-                    reports[name] = (fitted, roc_metrics(estimator, x_test[columns], y_test))
+                    reports[name] = (fitted, roc_metrics(fitted, x_test[columns], y_test))
         except ValueError as error:
             st.error(f"ROC evaluation could not finish. {error}")
     st.session_state["roc_model_reports"] = reports

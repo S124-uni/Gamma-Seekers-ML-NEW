@@ -166,7 +166,7 @@ def render() -> None:
         return
     models = {name: result.model for name, result in get_model_results().items()}
     if not models:
-        st.info("Train a model on the Model Training page to enable predictions.")
+        st.info("Load or train a model on the Model Training page to enable predictions.")
         st.page_link("views/model_training.py", label="Go to Model Training")
         return
 

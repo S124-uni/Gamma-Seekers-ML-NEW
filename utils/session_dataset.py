@@ -18,8 +18,10 @@ MODEL_RESULT_KEYS = {
     "Tuned Decision Tree": "tuned_decision_tree_result",
     "Baseline Random Forest": "random_forest_result",
     "Tuned Random Forest": "tuned_random_forest_result",
-    "SVM": "svm_result",
-    "XGBoost": "xgboost_result",
+    "Baseline SVM": "baseline_svm_result",
+    "Tuned SVM": "svm_result",
+    "Baseline XGBoost": "baseline_xgboost_result",
+    "Tuned XGBoost": "xgboost_result",
     GAUSSIAN_NB_ALL_NAME: "gaussian_nb_all_result",
     GAUSSIAN_NB_SELECTED_NAME: "gaussian_nb_selected_result",
 }
