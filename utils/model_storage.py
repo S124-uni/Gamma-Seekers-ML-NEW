@@ -1,212 +1,52 @@
-"""Save local fitted estimators and load authenticated local or submission artifacts."""
+"""Streamlit controls for model artifacts."""
 
-from dataclasses import asdict, dataclass
-from hashlib import sha256
-from importlib.metadata import version
-from io import BytesIO
-import hmac
-import json
-from pathlib import Path
-import secrets
-import sys
-from tempfile import NamedTemporaryFile
-from threading import Lock
+import streamlit as st
 
-import joblib
-from sklearn.utils.validation import check_is_fitted
-
-from models.recorded_models import recorded_model
-from utils.preprocessing import FEATURE_COLUMNS, RANDOM_STATE, TARGET_ENCODING, TEST_SIZE
-from utils.session_dataset import MODEL_RESULT_KEYS
+from models.recorded_models import recorded_feature_columns, recorded_model
+from utils.model_storage import load_model, recorded_evaluation, save_model
+from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_results
 
 
-MODEL_DIRECTORY = Path(__file__).resolve().parents[1] / "saved_models"
-SUBMISSION_DIRECTORY = MODEL_DIRECTORY / "submission"
-KEY_NAME = ".artifact_key"
-WRITE_LOCK = Lock()
-RESULT_FIELDS = (
-    "accuracy_mean", "accuracy_std", "macro_f1_mean", "macro_f1_std",
-    "training_accuracy", "duration_seconds", "validation_metrics",
-)
-
-
-@dataclass(frozen=True)
-class SavedModelResult:
-    model: object
-    evaluation: dict
-
-
-def artifact_paths(name: str) -> tuple[Path, Path]:
-    """Use fixed local names for the four supported configurations."""
-    if name not in MODEL_RESULT_KEYS:
-        raise ValueError("Unsupported saved model.")
-    stem = name.lower().replace(" ", "_")
-    return MODEL_DIRECTORY / f"{stem}.joblib", MODEL_DIRECTORY / f"{stem}.json"
-
-
-def compatibility(name: str, fingerprint: str) -> dict:
-    """Describe the dataset, schema, and runtime expected by a stored model."""
-    return {
-        "format_version": 1,
-        "model_name": name,
-        "dataset_fingerprint": fingerprint,
-        "feature_order": list(FEATURE_COLUMNS),
-        "target_encoding": TARGET_ENCODING,
-        "preprocessing": {
-            "drop_columns": ["Unnamed: 0"],
-            "drop_exact_duplicates": True,
-            "missing_values": "reject",
-            "scaling": None,
-            "test_size": TEST_SIZE,
-            "random_state": RANDOM_STATE,
-            "stratify": "target",
-        },
-        "versions": {
-            "python": f"{sys.version_info.major}.{sys.version_info.minor}",
-            **{package: version(package) for package in ("scikit-learn", "joblib", "numpy", "scipy", "pandas")},
-        },
-    }
-
-
-def recorded_evaluation(result) -> dict:
-    """Collect existing diagnostics without fitting or evaluating another model."""
-    if isinstance(result, SavedModelResult):
-        return dict(result.evaluation)
-    evaluation = {field: getattr(result, field) for field in RESULT_FIELDS if hasattr(result, field)}
-    if hasattr(result, "folds"):
-        evaluation["folds"] = [asdict(fold) for fold in result.folds]
-    if hasattr(result, "top_candidates"):
-        evaluation["top_candidates"] = result.top_candidates().to_dict(orient="records")
-    if hasattr(result, "search"):
-        search = result.search
-        evaluation["original_search"] = search_export(search)
-        for field, scorer in (("accuracy_std", "accuracy"), ("macro_f1_std", "f1_macro")):
-            evaluation[field] = float(search.cv_results_[f"std_test_{scorer}"][search.best_index_])
-    return evaluation
-
-
-def search_export(search) -> dict:
-    """Preserve the full original candidate and per-fold results as JSON data."""
-    return {
-        "provenance": "original GridSearchCV run",
-        "parameter_grid": search.param_grid,
-        "refit_metric": search.refit,
-        "folds": search.n_splits_,
-        "best_index": search.best_index_,
-        "best_parameters": search.best_params_,
-        "best_score": search.best_score_,
-        "cv_results": search.cv_results_,
-    }
-
-
-def search_export_bytes(search) -> bytes:
-    """Serialize a completed search for download without fitting anything."""
-    return _json_bytes(search_export(search))
-
-
-def _json_bytes(value: dict) -> bytes:
-    return json.dumps(value, sort_keys=True, allow_nan=False, default=lambda item: item.tolist()).encode("utf-8")
-
-
-def _trust_key(create: bool = False) -> bytes:
-    path = MODEL_DIRECTORY / KEY_NAME
-    if MODEL_DIRECTORY.is_symlink() or path.is_symlink():
-        raise ValueError("The local model trust directory or key is a symbolic link.")
-    if create and not path.exists():
-        try:
-            with path.open("xb") as key_file:
-                key_file.write(secrets.token_bytes(32))
-        except FileExistsError:
-            pass
-    if not path.is_file():
-        raise ValueError("Local model trust key is missing. Only artifacts saved by this workspace are accepted.")
-    key = path.read_bytes()
-    if len(key) != 32:
-        raise ValueError("Local model trust key is invalid.")
-    return key
-
-
-def _validate_model(name: str, model, parameters: dict) -> None:
-    expected = recorded_model(name)
-    if type(model) is not type(expected) or parameters != expected.get_params():
-        raise ValueError("The estimator or hyperparameters do not match the recorded configuration.")
-    check_is_fitted(model)
-    if (
-        tuple(getattr(model, "feature_names_in_", ())) != FEATURE_COLUMNS
-        or set(getattr(model, "classes_", ())) != set(TARGET_ENCODING.values())
-    ):
-        raise ValueError("The fitted estimator's feature order or encoded classes are incompatible.")
-
-
-def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
-    """Write a compressed joblib artifact and a signed metadata sidecar."""
-    path, sidecar = artifact_paths(name)
-    parameters = model.get_params()
-    _validate_model(name, model, parameters)
-    buffer = BytesIO()
-    joblib.dump(model, buffer, compress=3)
-    artifact = buffer.getvalue()
-    metadata = {
-        **compatibility(name, fingerprint),
-        "hyperparameters": parameters,
-        "evaluation": evaluation,
-        "artifact_sha256": sha256(artifact).hexdigest(),
-    }
-    payload = _json_bytes(metadata)
-    with WRITE_LOCK:
-        MODEL_DIRECTORY.mkdir(parents=True, exist_ok=True)
-        signature = hmac.digest(_trust_key(create=True), payload, "sha256").hex()
-        for destination, contents in ((path, artifact), (sidecar, _json_bytes({
-            "metadata": json.loads(payload), "signature": signature,
-        }))):
-            with NamedTemporaryFile(dir=MODEL_DIRECTORY, suffix=".tmp", delete=False) as temporary:
-                temporary.write(contents)
-                staged = Path(temporary.name)
+def show_model_storage(dataset: DatasetSplit) -> None:
+    """Save the selected configuration or load its authenticated local artifact."""
+    with st.expander("Saved Models"):
+        name = st.selectbox("Saved model configuration", list(MODEL_RESULT_KEYS))
+        st.caption("Load uses a local artifact without fitting. Save can fit the recorded configuration if needed.")
+        load, save = st.columns(2)
+        if load.button("Load Saved Model"):
             try:
-                staged.replace(destination)
-            finally:
-                staged.unlink(missing_ok=True)
-    return path
+                result = load_model(name, dataset.fingerprint)
+            except (OSError, ValueError, EOFError) as error:
+                st.error(f"Could not load {name}. {error}")
+            else:
+                st.session_state.setdefault("loaded_model_results", {})[name] = result
+                for field, key in (("held_out", "prediction_model_reports"), ("roc", "roc_model_reports")):
+                    if field in result.evaluation:
+                        st.session_state.setdefault(key, {})[name] = (result.model, result.evaluation[field])
+                st.success(f"{name} loaded. It is available on the prediction and diagnostics pages.")
+        if save.button("Save Model"):
+            try:
+                result = get_model_results().get(name)
+                if result is None:
+                    with st.spinner("Fitting the recorded configuration on training rows…"):
+                        features, target = dataset.training
+                        selected = features.loc[:, list(recorded_feature_columns(name))]
+                        model = recorded_model(name).fit(selected, target)
+                    evaluation = {
+                        "training_accuracy": model.score(selected, target),
+                        "feature_columns": list(recorded_feature_columns(name)),
+                        "hyperparameters": model.get_params(),
+                    }
+                else:
+                    model = result.model
+                    evaluation = recorded_evaluation(result)
+                for field, key in (("held_out", "prediction_model_reports"), ("roc", "roc_model_reports")):
+                    cached = st.session_state.get(key, {}).get(name)
+                    if cached is not None and cached[0] is model:
+                        evaluation[field] = cached[1]
+                path = save_model(name, model, dataset.fingerprint, evaluation)
+            except (OSError, ValueError) as error:
+                st.error(f"Could not save {name}. {error}")
+            else:
+                st.success(f"Saved {path.name}.")
 
-
-def load_model(name: str, fingerprint: str) -> SavedModelResult:
-    """Authenticate and validate the exact bytes before joblib deserializes them."""
-    path, sidecar = artifact_paths(name)
-    # Local saves keep their HMAC trust model. The reviewed Git checkout pins
-    # the distributed sidecars, so recipients need no private key.
-    submission = not any(file.exists() or file.is_symlink() for file in (path, sidecar))
-    if submission:
-        path, sidecar = (SUBMISSION_DIRECTORY / file.name for file in (path, sidecar))
-    if path.is_symlink() or sidecar.is_symlink() or not path.is_file() or not sidecar.is_file():
-        raise ValueError("Saved model or metadata is missing or is not a regular local file.")
-    payload = sidecar.read_bytes()
-    if submission:
-        if SUBMISSION_DIRECTORY.is_symlink():
-            raise ValueError("The submission model directory is a symbolic link.")
-        from utils.submission_artifacts import METADATA_SHA256
-
-        if sha256(payload).hexdigest() != METADATA_SHA256.get(sidecar.name):
-            raise ValueError("Submission metadata does not match the reviewed artifact digest.")
-    envelope = json.loads(payload)
-    if not isinstance(envelope, dict) or not isinstance(envelope.get("metadata"), dict):
-        raise ValueError("Saved model metadata is invalid.")
-    metadata = envelope["metadata"]
-    if not submission:
-        signature = envelope.get("signature")
-        expected_signature = hmac.digest(_trust_key(), _json_bytes(metadata), "sha256").hex()
-        if not isinstance(signature, str) or not hmac.compare_digest(
-            expected_signature.encode("ascii"), signature.encode("utf-8")
-        ):
-            raise ValueError("Saved model metadata failed local authentication.")
-    for field, value in compatibility(name, fingerprint).items():
-        if metadata.get(field) != value:
-            raise ValueError(f"Saved model is incompatible or stale ({field} differs).")
-    parameters = metadata.get("hyperparameters")
-    if parameters != recorded_model(name).get_params() or not isinstance(metadata.get("evaluation"), dict):
-        raise ValueError("Saved hyperparameters or evaluation metadata are incompatible.")
-    artifact = path.read_bytes()
-    if sha256(artifact).hexdigest() != metadata.get("artifact_sha256"):
-        raise ValueError("Saved model bytes failed the integrity check.")
-    model = joblib.load(BytesIO(artifact))
-    _validate_model(name, model, model.get_params())
-    return SavedModelResult(model, metadata["evaluation"])
