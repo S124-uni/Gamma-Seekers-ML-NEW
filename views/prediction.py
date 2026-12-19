@@ -3,6 +3,7 @@ from math import isfinite
 import pandas as pd
 import streamlit as st
 
+from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
 from project_pages import PREDICTION
 from utils.model_evaluation import CLASS_NAMES, classification_metrics, confusion_table, report_table
 from utils.preprocessing import TARGET_ENCODING
@@ -170,9 +171,17 @@ def render() -> None:
         st.page_link("views/model_training.py", label="Go to Model Training")
         return
 
-    selected = st.selectbox("Prediction model", list(models))
-    show_manual_prediction(models[selected], dataset.training)
-    show_test_evaluation(models[selected], models, dataset.test)
+    tuned_naive_bayes = {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+    selected = st.selectbox(
+        "Prediction model",
+        list(models),
+        format_func=lambda option: f"{option} — Tuned" if option in tuned_naive_bayes else option,
+    )
+    selected_model = models[selected]
+    if selected in tuned_naive_bayes or hasattr(selected_model, "var_smoothing"):
+        st.caption(f"Naive Bayes var_smoothing: {selected_model.get_params()['var_smoothing']}")
+    show_manual_prediction(selected_model, dataset.training)
+    show_test_evaluation(selected_model, models, dataset.test)
 
 
 render()

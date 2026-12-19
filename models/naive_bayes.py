@@ -25,6 +25,9 @@ FEATURE_CONFIGURATIONS = {
 }
 GAUSSIAN_NB_ALL_NAME = "Gaussian Naive Bayes (All 10 Features)"
 GAUSSIAN_NB_SELECTED_NAME = "Gaussian Naive Bayes (Selected 7 Features)"
+# Keep the existing names for the tuned submission configurations.
+GAUSSIAN_NB_ALL_BASELINE_NAME = "Gaussian Naive Bayes (All 10 Features) — Baseline"
+GAUSSIAN_NB_SELECTED_BASELINE_NAME = "Gaussian Naive Bayes (Selected 7 Features) — Baseline"
 PARAMETER_GRID = {"var_smoothing": [10.0 ** (-12 + step * 0.5) for step in range(13)]}
 
 

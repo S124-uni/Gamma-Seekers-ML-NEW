@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
 from models.recorded_models import recorded_feature_columns
 from utils.model_evaluation import restore_held_out_metrics
 from utils.model_storage import load_model, recorded_evaluation, save_model
@@ -11,7 +12,12 @@ from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_res
 def show_model_storage(dataset: DatasetSplit) -> None:
     """Save the selected configuration or load its authenticated local artifact."""
     with st.expander("Saved Models"):
-        name = st.selectbox("Saved model configuration", list(MODEL_RESULT_KEYS))
+        tuned_naive_bayes = {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+        name = st.selectbox(
+            "Saved model configuration",
+            list(MODEL_RESULT_KEYS),
+            format_func=lambda option: f"{option} — Tuned" if option in tuned_naive_bayes else option,
+        )
         st.caption("Load uses a verified local or bundled model. Save copies the active model to this workspace.")
         load, save = st.columns(2)
         if load.button("Load Saved Model"):

@@ -1,5 +1,6 @@
 import pandas as pd
 import streamlit as st
+from colorsys import hsv_to_rgb
 
 from models.recorded_models import recorded_feature_columns
 from project_pages import MODEL_COMPARISON
@@ -71,7 +72,10 @@ def show_roc_chart(curves: dict) -> None:
     frames.append(pd.DataFrame({
         "FPR": [0, 1], "TPR": [0, 1], "Order": [0, 1], "Curve": reference, "Style": "Reference",
     }))
-    palette = dict(zip(MODEL_RESULT_KEYS, ["#993D80", "#6040A3", "#A35318", "#20716A", "#235899", "#BC3544", "#14638A", "#BF5776", "#565D1C", "#C34091"]))
+    palette = {
+        name: "#" + "".join(f"{round(channel * 255):02X}" for channel in hsv_to_rgb(index / max(len(MODEL_RESULT_KEYS), 1), 0.62, 0.68))
+        for index, name in enumerate(MODEL_RESULT_KEYS)
+    }
     st.vega_lite_chart(pd.concat(frames, ignore_index=True), {
         "height": 390,
         "mark": {"type": "line", "strokeWidth": 2.5, "clip": True},

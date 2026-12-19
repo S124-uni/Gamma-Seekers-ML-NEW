@@ -15,7 +15,12 @@ from threading import Lock
 import joblib
 from sklearn.utils.validation import check_is_fitted
 
-from models.naive_bayes import GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME
+from models.naive_bayes import (
+    GAUSSIAN_NB_ALL_BASELINE_NAME,
+    GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_BASELINE_NAME,
+    GAUSSIAN_NB_SELECTED_NAME,
+)
 from models.recorded_models import recorded_feature_columns, recorded_model
 from utils.preprocessing import RANDOM_STATE, TARGET_ENCODING, TEST_SIZE
 from utils.session_dataset import MODEL_RESULT_KEYS
@@ -47,6 +52,10 @@ def artifact_paths(name: str) -> tuple[Path, Path]:
         stem = "gaussian_nb_all"
     elif name == GAUSSIAN_NB_SELECTED_NAME:
         stem = "gaussian_nb_selected"
+    elif name == GAUSSIAN_NB_ALL_BASELINE_NAME:
+        stem = "gaussian_nb_all_baseline"
+    elif name == GAUSSIAN_NB_SELECTED_BASELINE_NAME:
+        stem = "gaussian_nb_selected_baseline"
     return MODEL_DIRECTORY / f"{stem}.joblib", MODEL_DIRECTORY / f"{stem}.json"
 
 
@@ -154,7 +163,10 @@ def _parameters(name: str, model) -> dict:
 
 def _validate_model(name: str, model, parameters: dict) -> None:
     expected = recorded_model(name)
-    is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+    is_gaussian_nb = name in {
+        GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME,
+        GAUSSIAN_NB_ALL_BASELINE_NAME, GAUSSIAN_NB_SELECTED_BASELINE_NAME,
+    }
     if type(model) is not type(expected) or (not is_gaussian_nb and parameters != _parameters(name, expected)):
         raise ValueError("The estimator or hyperparameters do not match the recorded configuration.")
     if parameters != _parameters(name, model):
@@ -237,7 +249,10 @@ def load_model(name: str, fingerprint: str) -> SavedModelResult:
         if metadata.get(field) != value:
             raise ValueError(f"Saved model is incompatible or stale ({field} differs).")
     parameters = metadata.get("hyperparameters")
-    is_gaussian_nb = name in {GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME}
+    is_gaussian_nb = name in {
+        GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME,
+        GAUSSIAN_NB_ALL_BASELINE_NAME, GAUSSIAN_NB_SELECTED_BASELINE_NAME,
+    }
     if (
         not isinstance(parameters, dict)
         or (not is_gaussian_nb and parameters != _parameters(name, recorded_model(name)))

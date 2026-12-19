@@ -17,8 +17,10 @@ from models.random_forest import (
     tune_random_forest,
 )
 from models.naive_bayes import (
-    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_NAME,
-    GAUSSIAN_NB_SELECTED_NAME, tune_gaussian_nb,
+    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_BASELINE_NAME,
+    GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_BASELINE_NAME,
+    GAUSSIAN_NB_SELECTED_NAME, train_baseline as train_gaussian_nb_baseline,
+    tune_gaussian_nb,
 )
 from models.grid_training import train_grid
 from models.recorded_models import recorded_model
@@ -236,6 +238,21 @@ def show_random_forest(result: RandomForestResult) -> None:
     st.page_link("views/model_comparison.py", label="Go to Model Comparison")
 
 
+def show_gaussian_nb_baseline(result) -> None:
+    """Display the cross-validation summary for a Gaussian NB baseline."""
+    st.subheader("Stratified 5-fold cross-validation")
+    accuracy, macro_f1 = st.columns(2)
+    accuracy.metric("Mean CV accuracy", f"{result.accuracy_mean:.2%}")
+    accuracy.caption(f"Population SD {result.accuracy_std:.4f}")
+    macro_f1.metric("Mean CV macro F1-score", f"{result.macro_f1_mean:.4f}")
+    macro_f1.caption(f"Population SD {result.macro_f1_std:.4f}")
+    training, duration = st.columns(2)
+    training.metric("Training accuracy", f"{result.training_accuracy:.2%}")
+    duration.metric("Training duration", f"{result.duration_seconds:.3f} s")
+    st.page_link("views/prediction.py", label="Go to Prediction")
+    st.page_link("views/model_comparison.py", label="Go to Model Comparison")
+
+
 def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> None:
     """Add a tuned forest while retaining the existing baseline and its diagnostics."""
     st.subheader("Random Forest Hyperparameter Tuning")
@@ -311,10 +328,18 @@ def render() -> None:
     trainers = {
         "Decision Tree": (train_baseline, "decision_tree_result"),
         "Random Forest": (train_random_forest, "random_forest_result"),
-        GAUSSIAN_NB_ALL_NAME: (
+        "All 10 Features — Baseline": (
+            partial(train_gaussian_nb_baseline, feature_columns=ALL_FEATURES),
+            MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_BASELINE_NAME],
+        ),
+        "All 10 Features — Tuned": (
             partial(tune_gaussian_nb, feature_columns=ALL_FEATURES), MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_NAME],
         ),
-        GAUSSIAN_NB_SELECTED_NAME: (
+        "Selected 7 Features — Baseline": (
+            partial(train_gaussian_nb_baseline, feature_columns=NOTEBOOK_SELECTED_FEATURES),
+            MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_BASELINE_NAME],
+        ),
+        "Selected 7 Features — Tuned": (
             partial(tune_gaussian_nb, feature_columns=NOTEBOOK_SELECTED_FEATURES),
             MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_NAME],
         ),
@@ -357,7 +382,9 @@ def render() -> None:
         elif selected == "Random Forest":
             show_random_forest(result)
             show_forest_tuning(result, dataset.training)
-        elif selected in (GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_NAME):
+        elif selected in ("All 10 Features — Baseline", "Selected 7 Features — Baseline"):
+            show_gaussian_nb_baseline(result)
+        elif selected in ("All 10 Features — Tuned", "Selected 7 Features — Tuned"):
             st.markdown("**Best parameters by mean CV macro F1**")
             st.write(result.search.best_params_)
             st.dataframe(result.top_candidates().round(6), hide_index=True)

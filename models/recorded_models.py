@@ -8,7 +8,9 @@ from models.svm import build_svm
 from models.xgboost_model import build_xgboost
 from models.naive_bayes import (
     ALL_FEATURES,
+    GAUSSIAN_NB_ALL_BASELINE_NAME,
     GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_BASELINE_NAME,
     GAUSSIAN_NB_SELECTED_NAME,
     NOTEBOOK_SELECTED_FEATURES,
 )
@@ -34,6 +36,8 @@ def recorded_model(name: str):
         ),
         GAUSSIAN_NB_ALL_NAME: lambda: GaussianNB(var_smoothing=10 ** -7.5),
         GAUSSIAN_NB_SELECTED_NAME: lambda: GaussianNB(var_smoothing=1e-6),
+        GAUSSIAN_NB_ALL_BASELINE_NAME: GaussianNB,
+        GAUSSIAN_NB_SELECTED_BASELINE_NAME: GaussianNB,
     }[name]()
 
 
@@ -41,7 +45,11 @@ def recorded_feature_columns(name: str) -> tuple[str, ...]:
     """Return the fixed feature order associated with a recorded model identity."""
     if name == GAUSSIAN_NB_ALL_NAME:
         return ALL_FEATURES
+    if name == GAUSSIAN_NB_ALL_BASELINE_NAME:
+        return ALL_FEATURES
     if name == GAUSSIAN_NB_SELECTED_NAME:
+        return NOTEBOOK_SELECTED_FEATURES
+    if name == GAUSSIAN_NB_SELECTED_BASELINE_NAME:
         return NOTEBOOK_SELECTED_FEATURES
     if name in {
         "Baseline SVM", "Tuned SVM", "Baseline XGBoost", "Tuned XGBoost",
