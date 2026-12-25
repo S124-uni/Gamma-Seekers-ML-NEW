@@ -7,6 +7,8 @@ from time import perf_counter
 import pandas as pd
 from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV
+
+from utils.cv_protocol import CV_SCORING
 from sklearn.naive_bayes import GaussianNB
 
 from models.decision_tree import FoldResult, score_fold
@@ -145,7 +147,7 @@ def tune_gaussian_nb(
     search = GridSearchCV(
         GaussianNB(),
         PARAMETER_GRID,
-        scoring=("f1_macro", "accuracy"),
+        scoring=CV_SCORING,
         cv=make_cv(),
         refit="f1_macro",
         n_jobs=1,

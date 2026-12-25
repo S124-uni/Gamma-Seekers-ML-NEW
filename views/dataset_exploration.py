@@ -1,6 +1,4 @@
-﻿from __future__ import annotations
-
-from pathlib import Path
+from __future__ import annotations
 
 import numpy as np
 import plotly.express as px
@@ -8,12 +6,14 @@ import plotly.graph_objects as go
 import pandas as pd
 import streamlit as st
 
-from project_pages import DATASET_EXPLORATION
-from utils.preprocessing import FEATURE_COLUMNS, separate_features_target
+from project_pages import DATASET_EXPLORATION, FEATURE_DESCRIPTIONS
+from utils.preprocessing import DATA_PATH, FEATURE_COLUMNS, separate_features_target
+from utils.presentation import FEATURE_LABELS, GAMMA_COLOR, HADRON_COLOR, metric_cards, page_header
+from utils.session_dataset import get_session_dataset
 
 
 CLASS_NAMES = {0: "Gamma", 1: "Hadron"}
-CLASS_COLORS = {"Gamma": "#B85C9E", "Hadron": "#9874CF"}
+CLASS_COLORS = {"Gamma": GAMMA_COLOR, "Hadron": HADRON_COLOR}
 
 
 @st.cache_data(show_spinner=False)
@@ -79,7 +79,7 @@ def _load_eda_assets(
     return original_record_count, features, eda_data, histogram_data, boxplot_data
 
 
-def _render_feature_histogram(histogram: dict, feature: str, selected_class: str) -> None:
+def _render_feature_histogram(histogram: dict, feature: str, selected_class: str, *, scope="selected") -> None:
     figure = go.Figure()
     visible_classes = CLASS_COLORS if selected_class == "Both classes" else (selected_class,)
     for class_name in visible_classes:
@@ -97,13 +97,15 @@ def _render_feature_histogram(histogram: dict, feature: str, selected_class: str
         title=feature,
         xaxis_title=feature,
         yaxis_title="Number of events",
-        legend_title="Class",
+        height=300,
+        margin={"l": 12, "r": 12, "t": 39, "b": 38},
+        legend={"orientation": "h", "y": 1.15},
         barmode="group",
     )
-    st.plotly_chart(figure, width="stretch")
+    st.plotly_chart(figure, width="stretch", key=f"eda-{scope}-{feature}-histogram", config={"displaylogo": False})
 
 
-def _render_feature_boxplot(boxplot: dict, feature: str) -> None:
+def _render_feature_boxplot(boxplot: dict, feature: str, *, scope="selected") -> None:
     figure = go.Figure()
     for class_name, statistics in boxplot[feature].items():
         outliers = statistics["outliers"]
@@ -135,104 +137,100 @@ def _render_feature_boxplot(boxplot: dict, feature: str) -> None:
         yaxis_title=f"{feature} value",
         legend_title="Class",
     )
-    st.plotly_chart(figure, width="stretch")
+    st.plotly_chart(figure, width="stretch", key=f"eda-{scope}-{feature}-boxplot", config={"displaylogo": False})
 
 
 def render() -> None:
-    st.title(DATASET_EXPLORATION.title)
-    st.write(DATASET_EXPLORATION.description)
+    page_header(DATASET_EXPLORATION.title, "Explore how telescope measurements differ across Gamma and Hadron events.")
+    with st.container(border=True, key="gs_panel_source"):
+        st.subheader("Dataset source")
+        selection = st.selectbox("Dataset", ("MAGIC Gamma Telescope",), index=None,
+                                 placeholder="Select the supported dataset")
+        st.caption("19,020 source events · 10 numeric features · Gamma (0) or Hadron (1)")
+        st.markdown("[UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/159/magic%2Bgamma%2Btelescope)")
+        if st.button("Load dataset", disabled=selection is None, type="primary",
+                     icon=":material/database:") and selection:
+            st.session_state["eda_dataset_selection"] = selection
+    if selection is None or st.session_state.get("eda_dataset_selection") != selection:
+        st.info("Select the MAGIC dataset and load it to see its class balance and charts.")
+        return
 
+    with st.spinner("Checking the dataset and shared split…"):
+        dataset = get_session_dataset()
+    if dataset is None:
+        return
     try:
-        data_directory = Path(__file__).resolve().parents[1] / "data"
-        original_path = data_directory / "telescope_data.csv"
-        cleaned_path = data_directory / "telescope_data_cleaned.csv"
-        original_record_count, features, eda_data, histogram_data, boxplot_data = _load_eda_assets(
-            str(original_path),
-            str(cleaned_path),
-            original_path.stat().st_mtime_ns,
-            cleaned_path.stat().st_mtime_ns,
+        original_path = DATA_PATH
+        cleaned_path = original_path.parent / "telescope_data_cleaned.csv"
+        source_count, features, eda_data, histogram_data, boxplot_data = _load_eda_assets(
+            str(original_path), str(cleaned_path), original_path.stat().st_mtime_ns, cleaned_path.stat().st_mtime_ns,
         )
     except (OSError, ValueError) as error:
         st.error(f"Could not load or prepare the dataset: {error}")
         return
 
-    st.header("Dataset overview")
-    metric_columns = st.columns(4)
-    metric_columns[0].metric("Records before cleaning", f"{original_record_count:,}")
-    metric_columns[1].metric("Records after cleaning", f"{len(eda_data):,}")
-    metric_columns[2].metric("Duplicate records removed", f"{original_record_count - len(eda_data):,}")
-    metric_columns[3].metric("Features", str(len(FEATURE_COLUMNS)))
-    st.caption("All charts and statistics use every row in the cleaned dataset. Values are shown without scaling or outlier removal.")
+    st.success(f"{selection} loaded. Shared split validated.", icon=":material/task_alt:")
+    metric_cards((
+        ("Source events", f"{source_count:,}", "Before duplicate removal"),
+        ("Cleaned events", f"{len(eda_data):,}", "Used in the charts below"),
+        ("Duplicates removed", f"{source_count - len(eda_data):,}", "Exact matching rows"),
+        ("Features", len(FEATURE_COLUMNS), "Numerical measurements"),
+    ))
+    counts = eda_data["Class"].value_counts().reindex(["Gamma", "Hadron"], fill_value=0)
+    with st.container(border=True, key="gs_panel_balance"):
+        st.subheader("Class distribution")
+        chart, labels = st.columns([1.35, 1], gap="medium")
+        with chart:
+            balance = px.pie(names=counts.index, values=counts.to_numpy(), hole=.63,
+                             color=counts.index, color_discrete_map=CLASS_COLORS)
+            balance.update_traces(sort=False, textinfo="percent",
+                                  hovertemplate="%{label}<br>%{value:,} events<extra></extra>")
+            balance.update_layout(showlegend=False, height=239, margin={"l": 8, "r": 8, "t": 8, "b": 8})
+            st.plotly_chart(balance, width="stretch", config={"displaylogo": False})
+        with labels:
+            for label, count in counts.items():
+                st.markdown(f"**{label}**")
+                st.caption(f"{count:,} events · {count / counts.sum():.1%}")
+            st.caption("Gamma is the candidate signal. Hadron is the background class.")
 
-    st.subheader("Class distribution")
-    class_counts = (
-        eda_data["Class"]
-        .value_counts()
-        .reindex(["Gamma", "Hadron"], fill_value=0)
-        .rename_axis("Class")
-        .reset_index(name="Count")
-    )
-    class_counts["Percentage"] = class_counts["Count"] / len(eda_data) * 100
-    class_counts["Label"] = class_counts.apply(
-        lambda row: f"{row['Count']:,} ({row['Percentage']:.1f}%)", axis=1
-    )
-    class_figure = px.bar(
-        class_counts,
-        x="Class",
-        y="Count",
-        color="Class",
-        color_discrete_map=CLASS_COLORS,
-        text="Label",
-        custom_data=["Percentage"],
-        category_orders={"Class": ["Gamma", "Hadron"]},
-        labels={"Count": "Events"},
-    )
-    class_figure.update_traces(
-        textposition="outside",
-        hovertemplate="%{x}<br>Count: %{y:,}<br>Percentage: %{customdata[0]:.1f}%<extra></extra>",
-    )
-    class_figure.update_layout(showlegend=False, yaxis_title="Number of events", xaxis_title=None)
-    st.plotly_chart(class_figure, width="stretch")
+    with st.container(border=True, key="gs_panel_measurements"):
+        st.subheader("Explore measurements")
+        feature_picker, class_picker = st.columns(2)
+        feature = feature_picker.selectbox("Measurement", FEATURE_COLUMNS,
+                                          format_func=lambda code: f"{FEATURE_LABELS[code]} ({code})")
+        selected_class = class_picker.selectbox("Classes to display", ["Both classes", "Gamma", "Hadron"],
+                                               help="Filter the histogram. The box plot retains both classes.")
+        st.caption(FEATURE_DESCRIPTIONS[feature])
+        distribution, outliers = st.columns(2, gap="medium")
+        with distribution:
+            st.markdown("**Value distribution**")
+            _render_feature_histogram(histogram_data[feature], feature, selected_class)
+        with outliers:
+            st.markdown("**Spread and outliers by class**")
+            _render_feature_boxplot(boxplot_data, feature)
 
-    st.header("Feature Distributions")
-    selected_class = st.selectbox(
-        "Classes to display",
-        ["Both classes", "Gamma", "Hadron"],
-        help="Compare both classes together or focus on one class.",
-    )
-    for index in range(0, len(FEATURE_COLUMNS), 2):
-        chart_columns = st.columns(2)
-        for column, feature in zip(chart_columns, FEATURE_COLUMNS[index:index + 2]):
-            with column:
-                _render_feature_histogram(histogram_data[feature], feature, selected_class)
+    with st.expander("All feature distributions and box plots"):
+        if st.checkbox("Show all ten measurements"):
+            for name in FEATURE_COLUMNS:
+                histogram, box = st.columns(2)
+                with histogram:
+                    _render_feature_histogram(histogram_data[name], name, selected_class, scope="all")
+                with box:
+                    _render_feature_boxplot(boxplot_data, name, scope="all")
 
-    st.subheader("Feature correlations")
-    correlation = features.corr()
-    heatmap = go.Figure(
-        data=go.Heatmap(
-            z=correlation.values,
-            x=correlation.columns,
-            y=correlation.index,
-            zmin=-1,
-            zmax=1,
-            colorscale="RdBu",
-            reversescale=True,
-            colorbar_title="Correlation",
+    with st.expander("Feature correlations"):
+        correlation = features.corr()
+        heatmap = go.Figure(data=go.Heatmap(
+            z=correlation.values, x=correlation.columns, y=correlation.index, zmin=-1, zmax=1,
+            colorscale="RdBu", reversescale=True, colorbar_title="Correlation",
             hovertemplate="%{y} × %{x}<br>Correlation: %{z:.3f}<extra></extra>",
-        )
-    )
-    heatmap.update_layout(xaxis_title="Feature", yaxis_title="Feature")
-    st.plotly_chart(heatmap, width="stretch")
-
-    st.subheader("Outlier exploration")
-    for index in range(0, len(FEATURE_COLUMNS), 2):
-        chart_columns = st.columns(2)
-        for column, feature in zip(chart_columns, FEATURE_COLUMNS[index:index + 2]):
-            with column:
-                _render_feature_boxplot(boxplot_data, feature)
-
-    st.header("Descriptive statistics")
-    st.dataframe(features.describe().T, width="stretch")
+        ))
+        heatmap.update_layout(height=360, margin={"l": 12, "r": 12, "t": 12, "b": 34})
+        st.plotly_chart(heatmap, width="stretch", config={"displaylogo": False})
+        st.caption("Pearson correlation describes linear association between measurements.")
+    with st.expander("Descriptive statistics"):
+        st.dataframe(features.describe().T, width="stretch")
+        st.caption("All cleaned observations in original units, with outliers retained.")
 
 
 render()

@@ -7,6 +7,7 @@ from io import BytesIO
 import pandas as pd
 import streamlit as st
 
+from models.fold_local_nb import FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED
 from models.naive_bayes import (
     GAUSSIAN_NB_ALL_BASELINE_NAME,
     GAUSSIAN_NB_ALL_NAME,
@@ -32,36 +33,30 @@ MODEL_RESULT_KEYS = {
     GAUSSIAN_NB_ALL_BASELINE_NAME: "gaussian_nb_all_baseline_result",
     GAUSSIAN_NB_SELECTED_BASELINE_NAME: "gaussian_nb_selected_baseline_result",
 }
+EXPERIMENT_KEYS = MODEL_RESULT_KEYS | {
+    FOLD_LOCAL_BASELINE: "gaussian_nb_fold_local_baseline",
+    FOLD_LOCAL_TUNED: "gaussian_nb_fold_local_tuned",
+}
 # Register any future model or report state here if it depends on the dataset.
 DATASET_DEPENDENT_KEYS = (
-    *MODEL_RESULT_KEYS.values(),
+    *EXPERIMENT_KEYS.values(),
     "decision_tree_example",
-    "prediction_example_loaded",
+    "public_prediction_scope",
+    "public_example_index",
+    "public_example_class",
+    "public_prediction_result",
+    "prediction_test_scope",
+    "prediction_test_result",
     "prediction_test_sample",
     "prediction_model_reports",
     "roc_model_reports",
     "feature_importance_reports",
-    "loaded_model_results",
+    "verified_registry",
+    "reviewed_saved_model",
+    "experiment_test_reports",
+    "review_activation",
+    "activation_pending",
 )
-
-
-def get_model_results() -> dict:
-    """Return the fitted results currently available in the session."""
-    loaded = st.session_state.get("loaded_model_results", {})
-    return {
-        name: loaded[name] if name in loaded else st.session_state[key]
-        for name, key in MODEL_RESULT_KEYS.items()
-        if name in loaded or key in st.session_state
-    }
-
-
-def use_training_result(result_key: str) -> None:
-    """Make a newly trained model active in place of its loaded copy."""
-    loaded = st.session_state.get("loaded_model_results", {})
-    for name, key in MODEL_RESULT_KEYS.items():
-        if key == result_key:
-            loaded.pop(name, None)
-            break
 
 
 @dataclass(frozen=True)

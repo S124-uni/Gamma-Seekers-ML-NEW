@@ -1,7 +1,21 @@
+[client]
+toolbarMode = "viewer"
+
 [theme]
 base = "light"
-primaryColor = "#B85C9E"
-backgroundColor = "#FFF7FB"
-secondaryBackgroundColor = "#F3E8FA"
-textColor = "#49334F"
+primaryColor = "#6449C9"
+backgroundColor = "#F6F7FC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#18213C"
 font = "sans serif"
+borderColor = "#DEE3EF"
+showWidgetBorder = true
+baseRadius = "medium"
+chartCategoricalColors = ["#6449C9", "#227787", "#A75E33", "#3A64A8", "#9571D0", "#387660"]
+
+[theme.sidebar]
+backgroundColor = "#151D36"
+secondaryBackgroundColor = "#252D4B"
+textColor = "#E9ECFC"
+primaryColor = "#BDADFF"
+borderColor = "#363F61"

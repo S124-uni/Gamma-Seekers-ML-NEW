@@ -5,6 +5,7 @@ from time import perf_counter
 
 from sklearn.model_selection import GridSearchCV
 
+from utils.cv_protocol import CV_SCORING
 from utils.preprocessing import make_cv
 
 
@@ -22,10 +23,9 @@ class GridResult:
 
 
 def train_grid(estimator, grid, features, labels) -> GridResult:
-    # Select on binary Hadron F1, report macro F1 alongside the trees.
     search = GridSearchCV(
-        estimator, grid, scoring=("accuracy", "f1", "f1_macro"),
-        cv=make_cv(), refit="f1", error_score="raise",
+        estimator, grid, scoring=CV_SCORING,
+        cv=make_cv(), refit="f1_macro", n_jobs=1, error_score="raise",
     )
     start = perf_counter()
     search.fit(features, labels)

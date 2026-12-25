@@ -9,6 +9,8 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support
 from sklearn.model_selection import GridSearchCV
+
+from utils.cv_protocol import CV_SCORING
 from sklearn.tree import DecisionTreeClassifier
 
 from utils.preprocessing import (
@@ -225,7 +227,7 @@ def tune_decision_tree(x_train: pd.DataFrame, y_train: pd.Series) -> TunedResult
     search = GridSearchCV(
         DecisionTreeClassifier(random_state=RANDOM_STATE),
         PARAMETER_GRID,
-        scoring=("f1_macro", "accuracy"),
+        scoring=CV_SCORING,
         cv=make_cv(),
         refit="f1_macro",
         error_score="raise",

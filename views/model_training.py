@@ -17,20 +17,25 @@ from models.random_forest import (
     tune_random_forest,
 )
 from models.naive_bayes import (
-    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_ALL_BASELINE_NAME,
-    GAUSSIAN_NB_ALL_NAME, GAUSSIAN_NB_SELECTED_BASELINE_NAME,
-    GAUSSIAN_NB_SELECTED_NAME, train_baseline as train_gaussian_nb_baseline,
-    tune_gaussian_nb,
+    ALL_FEATURES, NOTEBOOK_SELECTED_FEATURES, PARAMETER_GRID, GAUSSIAN_NB_ALL_NAME,
+    GAUSSIAN_NB_SELECTED_NAME, tune_gaussian_nb,
+    GAUSSIAN_NB_ALL_BASELINE_NAME, GAUSSIAN_NB_SELECTED_BASELINE_NAME,
+    train_baseline as train_gaussian_nb,
 )
+from models.fold_local_nb import FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED, fold_local_model
 from models.grid_training import train_grid
 from models.recorded_models import recorded_model
 from models.svm import train_svm
 from models.xgboost_model import train_xgboost
 from project_pages import MODEL_TRAINING
+from utils.access import is_admin
+from utils.cv_evidence import cv_evidence
 from utils.model_evaluation import confusion_table, report_table
-from utils.model_storage import search_export_bytes
-from utils.model_storage_ui import show_model_storage
-from utils.session_dataset import MODEL_RESULT_KEYS, Partition, get_session_dataset, use_training_result
+from utils.model_registry import EXPERIMENT_KEYS
+from utils.model_storage import recorded_evaluation, search_export_bytes
+from utils.model_storage_ui import show_experiment_storage, show_model_storage
+from utils.presentation import metric_cards, page_header
+from utils.session_dataset import get_session_dataset
 
 
 CLASS_NAMES = ("Gamma (0)", "Hadron (1)")
@@ -167,24 +172,9 @@ def show_results(result: BaselineResult) -> None:
     show_details(result)
 
 
-def show_tuning(baseline: BaselineResult, training: Partition) -> None:
-    """Run the training-only search and compare it with the session's baseline."""
+def show_tuning(result: TunedResult, baseline: BaselineResult | None) -> None:
+    """Display the fitted result and its available baseline comparison."""
     st.subheader("Decision Tree Hyperparameter Tuning")
-    if st.button("Tune Decision Tree"):
-        try:
-            with st.spinner("Searching hyperparameters on the training partition…"):
-                tuned = tune_decision_tree(*training)
-        except (OSError, ValueError) as error:
-            st.error(f"Tuning could not finish. {error}")
-        else:
-            st.session_state["tuned_decision_tree_result"] = tuned
-            use_training_result("tuned_decision_tree_result")
-            st.success("Tuned Decision Tree is available on the Prediction page.")
-
-    result: TunedResult | None = st.session_state.get("tuned_decision_tree_result")
-    if result is None:
-        return
-
     search = result.search
     candidates = len(search.cv_results_["params"])
     st.caption(
@@ -196,15 +186,7 @@ def show_tuning(baseline: BaselineResult, training: Partition) -> None:
         {"Value": [str(value) for value in search.best_params_.values()]},
         index=list(search.best_params_),
     ))
-    st.markdown("**Baseline vs tuned**")
-    st.table(pd.DataFrame(
-        {
-            label: [f"{run.macro_f1_mean:.4f}", f"{run.accuracy_mean:.2%}",
-                    f"{run.training_accuracy:.2%}", f"{run.duration_seconds:.3f} s"]
-            for label, run in (("Baseline", baseline), ("Tuned", result))
-        },
-        index=["Mean CV Macro F1", "Mean CV Accuracy", "Training accuracy", "Training duration"],
-    ))
+    show_tuning_comparison(baseline, result)
     st.caption("Tuned duration includes the grid search and final refit.")
     with st.expander("Top 10 parameter combinations"):
         st.dataframe(result.top_candidates().round(6), hide_index=True)
@@ -212,7 +194,7 @@ def show_tuning(baseline: BaselineResult, training: Partition) -> None:
                            file_name="decision_tree_cv_results.json", mime="application/json")
 
 
-def show_random_forest(result: RandomForestResult) -> None:
+def show_baseline_diagnostics(result: RandomForestResult) -> None:
     """Display fold scores and pooled out-of-fold diagnostics."""
     st.subheader("Stratified 5-fold cross-validation")
     accuracy, f1 = st.columns(2)
@@ -253,25 +235,9 @@ def show_gaussian_nb_baseline(result) -> None:
     st.page_link("views/model_comparison.py", label="Go to Model Comparison")
 
 
-def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> None:
-    """Add a tuned forest while retaining the existing baseline and its diagnostics."""
+def show_forest_tuning(result: TunedRandomForestResult, baseline: RandomForestResult | None) -> None:
+    """Display the fitted result and its available baseline comparison."""
     st.subheader("Random Forest Hyperparameter Tuning")
-    st.caption("The full grid can take an hour or more on a CPU.")
-    if st.button("Tune Random Forest"):
-        try:
-            with st.spinner("Searching Random Forest hyperparameters on training folds…"):
-                tuned = tune_random_forest(*training)
-        except (OSError, ValueError) as error:
-            st.error(f"Tuning could not finish. {error}")
-        else:
-            st.session_state["tuned_random_forest_result"] = tuned
-            use_training_result("tuned_random_forest_result")
-            st.success("Tuned Random Forest is available on the Prediction page.")
-
-    result: TunedRandomForestResult | None = st.session_state.get("tuned_random_forest_result")
-    if result is None:
-        return
-
     search = result.search
     candidates = len(search.cv_results_["params"])
     st.caption(
@@ -283,18 +249,7 @@ def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> Non
         {"Value": [str(value) for value in search.best_params_.values()]},
         index=list(search.best_params_),
     ))
-    st.markdown("**Baseline vs tuned Random Forest**")
-    st.table(pd.DataFrame({
-        label: {
-            "Mean CV Macro F1": f"{run.macro_f1_mean:.6f}",
-            "Macro F1 population SD": f"{run.macro_f1_std:.6f}",
-            "Mean CV Accuracy": f"{run.accuracy_mean:.2%}",
-            "Accuracy population SD (percentage points)": f"{run.accuracy_std * 100:.4f}",
-            "Training accuracy": f"{run.training_accuracy:.2%}",
-            "Training duration": f"{run.duration_seconds:.2f} s",
-        }
-        for label, run in (("Baseline", baseline), ("Tuned", result))
-    }))
+    show_tuning_comparison(baseline, result)
     st.caption("Tuned duration includes the grid search, refit, and training scoring.")
     with st.expander("Top 10 Random Forest parameter combinations"):
         st.dataframe(result.top_candidates().round(6), hide_index=True)
@@ -302,11 +257,32 @@ def show_forest_tuning(baseline: RandomForestResult, training: Partition) -> Non
                            file_name="random_forest_cv_results.json", mime="application/json")
 
 
+def show_tuning_comparison(baseline, tuned) -> None:
+    """Display all available training and cross-validation summaries."""
+    runs = {"Tuned": tuned}
+    if baseline is not None:
+        runs = {"Baseline": baseline, **runs}
+        st.markdown("**Baseline vs tuned**")
+    rows = {
+        "Mean CV Macro F1": ("macro_f1_mean", ".6f"),
+        "Mean CV Accuracy": ("accuracy_mean", ".2%"),
+        "Training accuracy": ("training_accuracy", ".2%"),
+        "Training duration (s)": ("duration_seconds", ".3f"),
+    }
+    if isinstance(tuned, TunedRandomForestResult):
+        rows["Macro F1 population SD"] = ("macro_f1_std", ".6f")
+        rows["Accuracy population SD"] = ("accuracy_std", ".6f")
+    st.table(pd.DataFrame({
+        label: {row: format(getattr(run, field), spec) for row, (field, spec) in rows.items()}
+        for label, run in runs.items()
+    }))
+
+
 def show_grid_result(result) -> None:
     search = result.search
     scores = pd.DataFrame(search.cv_results_)
     if search.best_params_:
-        st.markdown("**Best parameters by mean CV Hadron F1**")
+        st.markdown("**Best parameters by mean CV macro F1**")
         st.write(search.best_params_)
     st.caption("Five folds on training data. Macro F1 averages Gamma and Hadron equally.")
     st.dataframe(pd.DataFrame({
@@ -318,78 +294,125 @@ def show_grid_result(result) -> None:
         "Mean macro F1": scores["mean_test_f1_macro"],
         "Macro F1 SD": scores["std_test_f1_macro"],
     }).round(6), hide_index=True)
-    st.caption("Use Saved Models to save this result for a future session.")
+    st.download_button("Download full search results", search_export_bytes(search),
+                       file_name="experiment_cv_results.json", mime="application/json")
+
+
+TUNED_TRAINERS = {
+    "Decision Tree": tune_decision_tree,
+    "Random Forest": tune_random_forest,
+    "SVM": train_svm,
+    "XGBoost": train_xgboost,
+}
+NB_FEATURES = {
+    "All 10 Features": (ALL_FEATURES, GAUSSIAN_NB_ALL_BASELINE_NAME, GAUSSIAN_NB_ALL_NAME),
+    "Selected 7 Features": (
+        NOTEBOOK_SELECTED_FEATURES, GAUSSIAN_NB_SELECTED_BASELINE_NAME, GAUSSIAN_NB_SELECTED_NAME,
+    ),
+}
+
+
+def reset_saved_configuration() -> None:
+    st.session_state.pop("saved_model_configuration", None)
 
 
 def render() -> None:
-    """Train the selected baseline on demand and retain the result in this session."""
-    st.title(MODEL_TRAINING.title)
-    st.write(MODEL_TRAINING.description)
-    trainers = {
-        "Decision Tree": (train_baseline, "decision_tree_result"),
-        "Random Forest": (train_random_forest, "random_forest_result"),
-        "All 10 Features — Baseline": (
-            partial(train_gaussian_nb_baseline, feature_columns=ALL_FEATURES),
-            MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_BASELINE_NAME],
-        ),
-        "All 10 Features — Tuned": (
-            partial(tune_gaussian_nb, feature_columns=ALL_FEATURES), MODEL_RESULT_KEYS[GAUSSIAN_NB_ALL_NAME],
-        ),
-        "Selected 7 Features — Baseline": (
-            partial(train_gaussian_nb_baseline, feature_columns=NOTEBOOK_SELECTED_FEATURES),
-            MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_BASELINE_NAME],
-        ),
-        "Selected 7 Features — Tuned": (
-            partial(tune_gaussian_nb, feature_columns=NOTEBOOK_SELECTED_FEATURES),
-            MODEL_RESULT_KEYS[GAUSSIAN_NB_SELECTED_NAME],
-        ),
-        "SVM": (train_svm, MODEL_RESULT_KEYS["Tuned SVM"]),
-        "XGBoost": (train_xgboost, MODEL_RESULT_KEYS["Tuned XGBoost"]),
-    }
-    selected = st.selectbox("Model", list(trainers))
+    """Route the explicit training action and filter saved models by algorithm."""
+    authorized = is_admin()
+    page_header(MODEL_TRAINING.title, "Review verified saved models or train a separate workspace experiment."
+                if authorized else "Choose an algorithm and inspect a verified saved configuration.")
+    with st.container(border=True, key="gs_panel_algorithm"):
+        st.subheader("Choose an algorithm")
+        algorithm = st.selectbox(
+            "Model", [*TUNED_TRAINERS, "Gaussian Naive Bayes"],
+            on_change=reset_saved_configuration,
+        )
+    variant = st.radio("Training configuration", ["Baseline", "Tuned"], horizontal=True) if authorized else "Baseline"
+    if algorithm == "Gaussian Naive Bayes":
+        feature_set = st.selectbox("Features", list(NB_FEATURES)) if authorized else next(iter(NB_FEATURES))
+        columns, baseline_name, tuned_name = NB_FEATURES[feature_set]
+        if feature_set == "Selected 7 Features":
+            baseline_name, tuned_name = FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED
+            grid = {"nb__var_smoothing": PARAMETER_GRID["var_smoothing"]} if variant == "Tuned" else {}
+            trainer = partial(train_grid, fold_local_model(), grid)
+            st.caption("Fits feature selection on each training fold. The original subset remains in Saved Models.")
+        else:
+            trainer = partial(
+                train_gaussian_nb if variant == "Baseline" else tune_gaussian_nb,
+                feature_columns=columns,
+            )
+        configurations = {
+            name: f"{label} · {kind}" + (" · Historical" if label == "Selected 7 Features" else "")
+            for label, (_, baseline, tuned) in NB_FEATURES.items()
+            for kind, name in (("Baseline", baseline), ("Tuned", tuned))
+        } | {name: name for name in (FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED)}
+    else:
+        baseline_name, tuned_name = f"Baseline {algorithm}", f"Tuned {algorithm}"
+        configurations = {name: name for name in (baseline_name, tuned_name)}
+        st.caption("Uses all 10 dataset features.")
+        if variant == "Tuned":
+            trainer = TUNED_TRAINERS[algorithm]
+        elif algorithm == "Decision Tree":
+            trainer = train_baseline
+        elif algorithm == "Random Forest":
+            trainer = train_random_forest
+        else:
+            trainer = partial(train_grid, recorded_model(baseline_name), {})
+    name = baseline_name if variant == "Baseline" else tuned_name
+    result_key = EXPERIMENT_KEYS[name]
     dataset = get_session_dataset()
     if dataset is None:
         return
-    show_model_storage(dataset)
 
-    trainer, result_key = trainers[selected]
-    if selected in ("SVM", "XGBoost"):
-        variant = st.radio("Configuration", ["Tuned", "Baseline"], horizontal=True)
-        name = f"{variant} {selected}"
-        result_key = MODEL_RESULT_KEYS[name]
-        if variant == "Baseline":
-            trainer = partial(train_grid, recorded_model(name), {})
-        st.caption(f"To reuse {name} without training, select it in Saved Models.")
-    if st.button("Train Model", type="primary"):
+    if not authorized:
+        st.info("Training and workspace experiments require administrator access.")
+        show_model_storage(dataset, configurations, expanded=True)
+        return
+    if name == "Tuned Random Forest":
+        st.caption("The full grid can take an hour or more on a CPU.")
+    if st.button("Train Model", type="primary", icon=":material/model_training:") and authorized:
         try:
-            with st.spinner(f"Cross-validating and fitting the {selected}…"):
+            with st.spinner(f"Cross-validating and fitting {name}…"):
                 result = trainer(*dataset.training)
         except (OSError, ValueError) as error:
             st.error(f"Training could not finish. {error}")
         else:
             st.session_state[result_key] = result
-            use_training_result(result_key)
-            st.success(f"{selected} trained and ready for prediction.")
+            st.success(f"{name} trained as a session experiment.")
 
-    loaded = st.session_state.get("loaded_model_results", {})
-    if any(MODEL_RESULT_KEYS[n] == result_key for n in loaded):
-        return
+    show_model_storage(dataset, configurations)
     result = st.session_state.get(result_key)
-    if result is not None:
-        if selected == "Decision Tree":
-            show_tuning(result, dataset.training)
-            show_results(result)
-        elif selected == "Random Forest":
-            show_random_forest(result)
-            show_forest_tuning(result, dataset.training)
-        elif selected in ("All 10 Features — Baseline", "Selected 7 Features — Baseline"):
-            show_gaussian_nb_baseline(result)
-        elif selected in ("All 10 Features — Tuned", "Selected 7 Features — Tuned"):
-            st.markdown("**Best parameters by mean CV macro F1**")
-            st.write(result.search.best_params_)
-            st.dataframe(result.top_candidates().round(6), hide_index=True)
-        else:
-            show_grid_result(result)
+    if result is None:
+        return
+    cv = cv_evidence(recorded_evaluation(result), dataset.training[1])
+    st.subheader("Training-only cross-validation")
+    metric_cards(
+        (label, f"{cv[metric]['mean']:.4f} ± {cv[metric]['std']:.4f}", "Five validation folds")
+        for metric, label in (
+            ("accuracy", "Accuracy"), ("f1_macro", "Macro F1"),
+            ("gamma_recall", "Gamma Recall"), ("hadron_recall", "Hadron Recall"),
+        ) if metric in cv
+    )
+    show_experiment_storage(dataset, name, result)
+    baseline = st.session_state.get(EXPERIMENT_KEYS[baseline_name])
+    if name in (FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED):
+        show_grid_result(result)
+    elif name == "Baseline Decision Tree":
+        show_results(result)
+    elif name == "Tuned Decision Tree":
+        show_tuning(result, baseline)
+    elif name == "Tuned Random Forest":
+        show_forest_tuning(result, baseline)
+    elif name == "Baseline Random Forest":
+        show_baseline_diagnostics(result)
+    elif algorithm == "Gaussian Naive Bayes" and variant == "Baseline":
+        show_gaussian_nb_baseline(result)
+    elif algorithm == "Gaussian Naive Bayes":
+        st.markdown("**Best parameters by mean CV macro F1**")
+        st.write(result.search.best_params_)
+        st.dataframe(result.top_candidates().round(6), hide_index=True)
+    else:
+        show_grid_result(result)
 
 
 render()

@@ -1,4 +1,14 @@
-"""Trust anchors for submission sidecars reviewed with this source revision."""
+"""Trust anchors for submission sidecars and the reviewed deployment default."""
+
+# Mirrors the previously approved Tuned XGBoost identity. Review changes to
+# this release record with the model pins, code and original CSV.
+RELEASE_APPROVAL = {
+    "name": "Tuned XGBoost",
+    "version": "bundled-v1",
+    "metadata_sha256": "f230e0f96d5e790eb0fa175755a7326d33cd2a7722363fe45bd0c994625b5a37",
+    "artifact_sha256": "2a22708879d01ac187bcbb165f334bd6804a84e6f33ed990dae94912d29e92c6",
+    "dataset_fingerprint": "72ab37801ae60a59aebe14fab8d9f95d495f08a6f7d8a9969b636cd4b336f1b8",
+}
 
 METADATA_SHA256 = {
     "baseline_decision_tree.json": "72ccc1ea676f4919aa8cea1640eb7cba6cde788d9cb9205ae8ea327881e15527",
@@ -13,4 +23,6 @@ METADATA_SHA256 = {
     "tuned_svm.json": "a62b96d4ebaa7d2aaa0c6df1309a758aea53c09f07cc8eb0a1b31db09ada461b",
     "baseline_xgboost.json": "c89e957255f9c69dcc271bc122d069c79e8c1bb92cf19399be18a5bb04c8c019",
     "tuned_xgboost.json": "f230e0f96d5e790eb0fa175755a7326d33cd2a7722363fe45bd0c994625b5a37",
+    "baseline_gaussian_nb_(fold-local_7_features).json": "3e816c1e9172a32048f169f26dd7c5b4e30b317d9c9ba863924647d93ef61bc7",
+    "tuned_gaussian_nb_(fold-local_7_features).json": "02ef8808999d8476fed1d61c346b37bec83ef26b2e0290d990a6eb5542150e70",
 }

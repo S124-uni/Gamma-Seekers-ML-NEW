@@ -34,6 +34,16 @@ def roc_metrics(model, features: pd.DataFrame, actual: pd.Series) -> dict:
     }
 
 
+def probability_table(model, event: pd.DataFrame) -> pd.DataFrame | None:
+    """Format class probability estimates when the fitted estimator exposes them."""
+    if not hasattr(model, "predict_proba"):
+        return None
+    return pd.DataFrame(
+        {"Estimated probability": [f"{score:.2%}" for score in model.predict_proba(event)[0]]},
+        index=pd.Index([CLASS_NAMES[label] for label in model.classes_], name="Class"),
+    )
+
+
 def classification_metrics(actual: pd.Series, predicted) -> dict:
     """Calculate metrics with Gamma (0) first and Hadron (1) second."""
     correct = int(accuracy_score(actual, predicted, normalize=False))

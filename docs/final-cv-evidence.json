@@ -1,0 +1,645 @@
+{
+  "dataset_fingerprint": "72ab37801ae60a59aebe14fab8d9f95d495f08a6f7d8a9969b636cd4b336f1b8",
+  "training_records": 13233,
+  "fixed_tree_cv": {
+    "Tuned Decision Tree": {
+      "artifact_sha256": "ade1e07d5848ea9b98650fb6f4bf113e13408760c2afe4a98e4661a283551a8a",
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.8333962976955044,
+            0.8454854552323385,
+            0.8439743105402342,
+            0.8518518518518519,
+            0.8427815570672713
+          ],
+          "mean": 0.8434978944774401,
+          "std": 0.0059417399920025215
+        },
+        "f1_macro": {
+          "folds": [
+            0.8111776737685706,
+            0.8226402903355756,
+            0.8228531408654992,
+            0.8301401807939212,
+            0.819740600026202
+          ],
+          "mean": 0.8213103771579537,
+          "std": 0.00611964213639428
+        },
+        "gamma_recall": {
+          "folds": [
+            0.9020857473928158,
+            0.9229878401852925,
+            0.9114070642733063,
+            0.9269988412514485,
+            0.9200463499420626
+          ],
+          "mean": 0.9167051686089851,
+          "std": 0.008926281841326378
+        },
+        "hadron_recall": {
+          "folds": [
+            0.7046688382193268,
+            0.7,
+            0.717391304347826,
+            0.7108695652173913,
+            0.6978260869565217
+          ],
+          "mean": 0.7061511589482131,
+          "std": 0.00718254942401058
+        }
+      },
+      "provenance": "New fixed-configuration training-only CV. No search or replacement artifact.",
+      "seconds": 0.5755222000007052
+    },
+    "Tuned Random Forest": {
+      "artifact_sha256": "85ba17696278265e5696ab1d600f13f073797f00075533b4d3859519a13b9fae",
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.8726860596902153,
+            0.881752927842841,
+            0.8726860596902153,
+            0.8771730914588057,
+            0.8828420256991686
+          ],
+          "mean": 0.8774280328762492,
+          "std": 0.004314015514091967
+        },
+        "f1_macro": {
+          "folds": [
+            0.8551067363488332,
+            0.8664508954441259,
+            0.8562936366156827,
+            0.8596479144833984,
+            0.8655887020180867
+          ],
+          "mean": 0.8606175769820253,
+          "std": 0.004663598579247832
+        },
+        "gamma_recall": {
+          "folds": [
+            0.936268829663963,
+            0.9351476548928779,
+            0.9276201505500868,
+            0.9432213209733488,
+            0.951332560834299
+          ],
+          "mean": 0.9387181033829151,
+          "std": 0.008016421978783357
+        },
+        "hadron_recall": {
+          "folds": [
+            0.753528773072747,
+            0.7815217391304348,
+            0.7695652173913043,
+            0.7532608695652174,
+            0.7543478260869565
+          ],
+          "mean": 0.762444885049332,
+          "std": 0.011349282367828097
+        }
+      },
+      "provenance": "New fixed-configuration training-only CV. No search or replacement artifact.",
+      "seconds": 28.641422799992142
+    }
+  },
+  "nested_nb_cv": {
+    "All 10 features · Baseline": {
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.719682659614658,
+            0.7506611258027956,
+            0.724971666037023,
+            0.7335600907029478,
+            0.7252456538170824
+          ],
+          "mean": 0.7308242391949014,
+          "std": 0.010867336165752528
+        },
+        "f1_macro": {
+          "folds": [
+            0.6356867380129871,
+            0.680415064186994,
+            0.6521687020133976,
+            0.6590422447066402,
+            0.6515284606955475
+          ],
+          "mean": 0.6557682419231133,
+          "std": 0.01450781977862654
+        },
+        "gamma_recall": {
+          "folds": [
+            0.9200463499420626,
+            0.9345686160972785,
+            0.9061957151129125,
+            0.9206257242178447,
+            0.9084588644264194
+          ],
+          "mean": 0.9179790539593036,
+          "std": 0.01015847657061248
+        },
+        "hadron_recall": {
+          "folds": [
+            0.34419109663409336,
+            0.40543478260869564,
+            0.3847826086956522,
+            0.3826086956521739,
+            0.3815217391304348
+          ],
+          "mean": 0.37970778454421,
+          "std": 0.01980289426412174
+        }
+      },
+      "fold_details": [
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        }
+      ],
+      "seconds": 0.1321524000086356
+    },
+    "All 10 features · Tuned": {
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.7200604457876841,
+            0.7510389119758217,
+            0.724971666037023,
+            0.7335600907029478,
+            0.7248677248677249
+          ],
+          "mean": 0.7308997678742403,
+          "std": 0.010969788331760821
+        },
+        "f1_macro": {
+          "folds": [
+            0.6360060312231784,
+            0.6807542763648542,
+            0.6521687020133976,
+            0.6590422447066402,
+            0.6499656559709548
+          ],
+          "mean": 0.655587382055805,
+          "std": 0.014642603067315818
+        },
+        "gamma_recall": {
+          "folds": [
+            0.9206257242178447,
+            0.9351476548928779,
+            0.9061957151129125,
+            0.9206257242178447,
+            0.910196987253766
+          ],
+          "mean": 0.9185583611390492,
+          "std": 0.010064792471452179
+        },
+        "hadron_recall": {
+          "folds": [
+            0.34419109663409336,
+            0.40543478260869564,
+            0.3847826086956522,
+            0.3826086956521739,
+            0.37717391304347825
+          ],
+          "mean": 0.37883821932681866,
+          "std": 0.01979960838695947
+        }
+      },
+      "fold_details": [
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "var_smoothing": 1e-08
+          }
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "var_smoothing": 3.162277660168379e-08
+          }
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "var_smoothing": 1e-08
+          }
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "var_smoothing": 1e-09
+          }
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fSize",
+            "fConc",
+            "fConc1",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "var_smoothing": 1e-06
+          }
+        }
+      ],
+      "seconds": 7.921890699974028
+    },
+    "Fold-local 7 features · Baseline": {
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.7253494522100491,
+            0.7517944843218738,
+            0.7291273139403098,
+            0.737339380196523,
+            0.7320483749055178
+          ],
+          "mean": 0.7351318011148547,
+          "std": 0.009206238651831122
+        },
+        "f1_macro": {
+          "folds": [
+            0.6404938861118443,
+            0.6808505249944715,
+            0.6548411648366637,
+            0.6623455122893366,
+            0.6552278263618261
+          ],
+          "mean": 0.6587517829188284,
+          "std": 0.013132640949397234
+        },
+        "gamma_recall": {
+          "folds": [
+            0.9287369640787949,
+            0.937463810075275,
+            0.9143022582513028,
+            0.9264194669756662,
+            0.9229432213209734
+          ],
+          "mean": 0.9259731441404024,
+          "std": 0.007553321363215729
+        },
+        "hadron_recall": {
+          "folds": [
+            0.34419109663409336,
+            0.4032608695652174,
+            0.3815217391304348,
+            0.3826086956521739,
+            0.3739130434782609
+          ],
+          "mean": 0.3770990888920361,
+          "std": 0.019117746779375774
+        }
+      },
+      "fold_details": [
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {}
+        }
+      ],
+      "seconds": 0.20091889999457635
+    },
+    "Fold-local 7 features · Tuned": {
+      "cv_metrics": {
+        "accuracy": {
+          "folds": [
+            0.7253494522100491,
+            0.7517944843218738,
+            0.7291273139403098,
+            0.737339380196523,
+            0.7320483749055178
+          ],
+          "mean": 0.7351318011148547,
+          "std": 0.009206238651831122
+        },
+        "f1_macro": {
+          "folds": [
+            0.6404938861118443,
+            0.6808505249944715,
+            0.6548411648366637,
+            0.6623455122893366,
+            0.6552278263618261
+          ],
+          "mean": 0.6587517829188284,
+          "std": 0.013132640949397234
+        },
+        "gamma_recall": {
+          "folds": [
+            0.9287369640787949,
+            0.937463810075275,
+            0.9143022582513028,
+            0.9264194669756662,
+            0.9229432213209734
+          ],
+          "mean": 0.9259731441404024,
+          "std": 0.007553321363215729
+        },
+        "hadron_recall": {
+          "folds": [
+            0.34419109663409336,
+            0.4032608695652174,
+            0.3815217391304348,
+            0.3826086956521739,
+            0.3739130434782609
+          ],
+          "mean": 0.3770990888920361,
+          "std": 0.019117746779375774
+        }
+      },
+      "fold_details": [
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "nb__var_smoothing": 1e-12
+          }
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "nb__var_smoothing": 1e-12
+          }
+        },
+        {
+          "training_records": 10586,
+          "validation_records": 2647,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "nb__var_smoothing": 1e-12
+          }
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "nb__var_smoothing": 1e-12
+          }
+        },
+        {
+          "training_records": 10587,
+          "validation_records": 2646,
+          "features": [
+            "fLength",
+            "fWidth",
+            "fAsym",
+            "fM3Long",
+            "fM3Trans",
+            "fAlpha",
+            "fDist"
+          ],
+          "best_parameters": {
+            "nb__var_smoothing": 1e-12
+          }
+        }
+      ],
+      "seconds": 11.591311199998017
+    }
+  },
+  "seconds": 49.40964380002697
+}

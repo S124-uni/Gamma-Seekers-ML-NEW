@@ -3,6 +3,20 @@ from dataclasses import dataclass
 import streamlit as st
 
 
+FEATURE_DESCRIPTIONS = {
+    "fLength": "Long axis of the image ellipse. It describes how stretched the light pattern is.",
+    "fWidth": "Short axis of the image ellipse. It describes how wide the light pattern is.",
+    "fSize": "Logarithm of the total recorded light in the camera image.",
+    "fConc": "Share of recorded light in the two brightest pixels.",
+    "fConc1": "Share of recorded light in the brightest pixel.",
+    "fAsym": "Signed distance from the brightest pixel to the image center along its long axis.",
+    "fM3Long": "Asymmetry of the light distribution along the long axis, measured using a third moment.",
+    "fM3Trans": "Asymmetry of the light distribution across the image, measured using a third moment.",
+    "fAlpha": "Angle between the image's long axis and the line from its center to the camera origin.",
+    "fDist": "Distance from the center of the light image to the camera origin.",
+}
+
+
 @dataclass(frozen=True)
 class ProjectPage:
     """Shared title, URL, and description for a roadmap page."""
@@ -37,9 +51,9 @@ FEATURE_IMPORTANCE = ProjectPage(
     "Examine which measurements contribute most to classifier decisions.",
 )
 PREDICTION = ProjectPage(
-    "Prediction",
+    "Model Evaluation",
     "prediction",
-    "Enter event measurements to see how a trained classifier categorizes an individual event.",
+    "Administrator diagnostics for the approved model on the historical MAGIC test partition.",
 )
 
 ROADMAP = (

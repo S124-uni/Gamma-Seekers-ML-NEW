@@ -1,149 +1,219 @@
+"""Compare shared training CV and historical test results for verified models."""
+
+import json
+
 import pandas as pd
+import plotly.graph_objects as go
+from plotly.colors import qualitative
 import streamlit as st
-from colorsys import hsv_to_rgb
 
-from models.recorded_models import recorded_feature_columns
 from project_pages import MODEL_COMPARISON
-from utils.model_evaluation import roc_metrics
-from utils.model_storage import SavedModelResult
-from utils.session_dataset import MODEL_RESULT_KEYS, DatasetSplit, get_model_results, get_session_dataset
+from utils.model_evaluation import confusion_table, report_table
+from utils.model_registry import (
+    EVIDENCE_PATH, compare_bundles, select_best, show_approved_model,
+)
+from utils.presentation import metric_cards, page_header
+from utils.session_dataset import get_session_dataset
 
 
-def show_existing_results(results: dict) -> None:
-    """Display CV results and available classification reports for session models."""
-    if not results:
-        st.info("Load or train a model to start comparing results.")
-        st.page_link("views/model_training.py", label="Go to Model Training")
-        return
+def mean_sd(metric):
+    return f"{metric['mean']:.4f} ± {metric['std']:.4f}" if metric else "Unavailable"
 
-    st.subheader("Cross-validation and training")
-    fields = {
-        "Mean CV Accuracy": ("accuracy_mean", ".2%"),
-        "Mean CV Macro F1": ("macro_f1_mean", ".4f"),
-        "Training accuracy": ("training_accuracy", ".2%"),
-        "Training duration (s)": ("duration_seconds", ".3f"),
-    }
-    columns = {}
-    for name, result in results.items():
-        scores = result.evaluation if isinstance(result, SavedModelResult) else vars(result) | {
-            "accuracy_mean": result.accuracy_mean, "macro_f1_mean": result.macro_f1_mean,
-        }
-        columns[name] = {
-            title: format(scores[field], spec) if field in scores else "Unavailable"
-            for title, (field, spec) in fields.items()
-        }
-    st.table(pd.DataFrame(columns))
-    if any(
-        isinstance(result, SavedModelResult) and "fixed_configuration_cv_and_refit_seconds" in result.evaluation
-        for result in results.values()
-    ):
-        st.caption("Submission tuned models report fixed-configuration CV. Original grid-search results are documented separately.")
-    st.subheader("Held-out test results")
-    cached = st.session_state.get("prediction_model_reports", {})
+
+def show_comparison(records, best):
+    names = sorted(records, key=lambda name: (
+        not records[name].eligible, -records[name].cv.get("f1_macro", {}).get("mean", -1), name,
+    ))
     rows = {}
-    for name, result in results.items():
-        entry = cached.get(name)
-        if entry is not None and entry[0] is result.model:
-            report = entry[1]
-            rows[name] = {
-                "Test Accuracy": f"{report['accuracy']:.2%}",
-                "Test Macro F1": f"{report['report']['macro avg']['f1-score']:.4f}",
-                "Correct": f"{report['correct']:,}",
-                "Incorrect": f"{report['incorrect']:,}",
-            }
-    if rows:
-        st.table(pd.DataFrame(rows))
-    if len(rows) < len(results):
-        st.caption("Use Evaluate Full Test Set on Prediction to score the remaining fitted models.")
-    st.page_link("views/prediction.py", label="Go to Prediction")
+    for name in names:
+        row = records[name]
+        rows[name] = {
+            "Configuration": f"{row.configuration} · {row.feature_set}",
+            "CV Accuracy mean ± SD": mean_sd(row.cv.get("accuracy")),
+            "CV Macro F1 mean ± SD": mean_sd(row.cv.get("f1_macro")),
+            "CV Gamma Recall mean ± SD": mean_sd(row.cv.get("gamma_recall")),
+            "Historical Test Accuracy": round(row.test["accuracy"], 6),
+            "Historical Test Macro F1": round(row.test["report"]["macro avg"]["f1-score"], 6),
+            "Historical Test ROC AUC": round(row.roc["auc"], 6),
+        }
+    if best:
+        with st.container(border=True, key="gs_panel_best"):
+            st.success(f"Best by training CV: {best.name} · Mean macro F1 {best.cv['f1_macro']['mean']:.4f}",
+                       icon=":material/emoji_events:")
+            alternatives = sorted(
+                (row for row in records.values() if row is not best and row.eligible
+                 and {"f1_macro", "accuracy"} <= row.cv.keys()),
+                key=lambda row: (-row.cv["f1_macro"]["mean"], -row.cv["accuracy"]["mean"], row.name),
+            )
+            metric_cards(
+                (row.name, mean_sd(row.cv["f1_macro"]),
+                 "CV winner · Macro F1" if row is best else "Training CV · Macro F1")
+                for row in (best, *alternatives[:2])
+            )
+    with st.container(border=True, key="gs_panel_comparison"):
+        st.subheader("Compare performance")
+        show_metric_chart(records, best)
+
+    with st.expander("Full comparison table"):
+        mean_sd_help = "Five validation-fold scores. Arithmetic mean ± population standard deviation."
+        st.dataframe(
+            pd.DataFrame.from_dict(rows, orient="index").rename_axis("Model"),
+            height=440,
+            row_height=32,
+            column_config={
+                "_index": st.column_config.TextColumn("Model", width=178),
+                "Configuration": st.column_config.TextColumn(width=148),
+                "CV Accuracy mean ± SD": st.column_config.TextColumn("CV Accuracy", width=123, help=mean_sd_help),
+                "CV Macro F1 mean ± SD": st.column_config.TextColumn("CV Macro F1", width=123, help=mean_sd_help),
+                "CV Gamma Recall mean ± SD": st.column_config.TextColumn("CV Gamma Recall", width=124, help=mean_sd_help),
+                "Historical Test Accuracy": st.column_config.NumberColumn("Historical Acc.", width=100, format="%.4f"),
+                "Historical Test Macro F1": st.column_config.NumberColumn("Historical F1", width=99, format="%.4f",
+                                                                         help="Historical test macro F1"),
+                "Historical Test ROC AUC": st.column_config.NumberColumn("Historical AUC", width=100, format="%.4f"),
+            },
+        )
+        st.caption("The test partition has been evaluated before. The ranking uses comparable training CV. "
+                   "Historical preselected subsets and nested fold-local NB benchmarks are excluded from that ranking.")
+    with st.expander("Configuration details"):
+        name = st.selectbox("Report configuration", names)
+        row = records[name]
+        st.write(f"**CV evidence** · {row.cv_source}")
+        st.write(f"**Historical test evidence** · {row.test_source}")
+        st.write(f"**CV Hadron Recall** · {mean_sd(row.cv.get('hadron_recall'))}")
+        st.table(confusion_table(row.test))
+        st.table(report_table(row.test))
+        st.json(row.reference() | {"hyperparameters": row.metadata["hyperparameters"],
+                                   "feature_order": row.metadata["feature_order"]}, expanded=False)
+        show_roc_chart({name: row.roc}, key="individual-roc")
 
 
-def show_roc_chart(curves: dict) -> None:
-    """Plot model curves and the diagonal reference with their own legend entries."""
-    reference = "Random classifier"
-    labels = [f"{name} (AUC {curve['auc']:.4f})" for name, curve in curves.items()]
-    frames = [
-        pd.DataFrame({
-            "FPR": curve["fpr"], "TPR": curve["tpr"],
-            "Order": range(len(curve["fpr"])), "Curve": label, "Style": "Model",
-        })
-        for label, curve in zip(labels, curves.values())
-    ]
-    frames.append(pd.DataFrame({
-        "FPR": [0, 1], "TPR": [0, 1], "Order": [0, 1], "Curve": reference, "Style": "Reference",
-    }))
-    palette = {
-        name: "#" + "".join(f"{round(channel * 255):02X}" for channel in hsv_to_rgb(index / max(len(MODEL_RESULT_KEYS), 1), 0.62, 0.68))
-        for index, name in enumerate(MODEL_RESULT_KEYS)
+def show_metric_chart(records, best):
+    """Show available recorded metrics for the selected model families."""
+    metrics = {
+        "Training CV Macro F1": lambda row: row.cv.get("f1_macro", {}).get("mean"),
+        "Training CV Accuracy": lambda row: row.cv.get("accuracy", {}).get("mean"),
+        "Training CV Gamma Recall": lambda row: row.cv.get("gamma_recall", {}).get("mean"),
+        "Historical Test Accuracy": lambda row: row.test["accuracy"],
+        "Historical Test Macro F1": lambda row: row.test["report"]["macro avg"]["f1-score"],
+        "Historical Test ROC AUC": lambda row: row.roc["auc"],
     }
-    st.vega_lite_chart(pd.concat(frames, ignore_index=True), {
-        "height": 390,
-        "mark": {"type": "line", "strokeWidth": 2.5, "clip": True},
+    measure, family = st.columns(2)
+    metric = measure.selectbox("Metric", list(metrics),
+                               help="Macro F1 gives the two classes equal weight.")
+    algorithms = list(dict.fromkeys(row.algorithm for row in records.values()))
+    selected = family.selectbox("Model family", ["All families", *algorithms])
+    rows = []
+    for row in records.values():
+        if selected != "All families" and row.algorithm != selected:
+            continue
+        value = metrics[metric](row)
+        if value is not None:
+            status = "CV winner" if row is best else "Comparable CV" if row.eligible else "Separate NB benchmark"
+            rows.append({"Model": row.name, "Score": value, "Evidence": status})
+    if not rows:
+        st.info("This metric is unavailable for the selected family.")
+        return
+    st.vega_lite_chart(pd.DataFrame(rows), {
+        "height": max(150, 25 * len(rows)),
+        "mark": {"type": "bar", "cornerRadiusEnd": 4},
         "encoding": {
-            "x": {"field": "FPR", "type": "quantitative", "title": "False positive rate (Gamma → Hadron)",
-                  "scale": {"domain": [0, 1]}},
-            "y": {"field": "TPR", "type": "quantitative", "title": "True positive rate (Hadron recall)",
-                  "scale": {"domain": [0, 1]}},
-            "order": {"field": "Order", "type": "quantitative"},
-            "color": {
-                "field": "Curve", "type": "nominal", "title": None,
-                "scale": {"domain": [*labels, reference],
-                          "range": [*(palette[name] for name in curves), "#76697A"]},
-                "legend": {"orient": "bottom", "columns": 1, "labelLimit": 320},
-            },
-            "strokeDash": {
-                "field": "Style", "type": "nominal", "legend": None,
-                "scale": {"domain": ["Model", "Reference"], "range": [[1, 0], [6, 4]]},
-            },
+            "x": {"field": "Score", "type": "quantitative", "title": metric,
+                  "scale": {"domain": [0, 1]}, "axis": {"format": ".0%"}},
+            "y": {"field": "Model", "type": "nominal", "sort": "-x", "title": None,
+                  "axis": {"labelLimit": 155}},
+            "color": {"field": "Evidence", "type": "nominal",
+                      "scale": {"domain": ["CV winner", "Comparable CV", "Separate NB benchmark"],
+                                "range": ["#6449c9", "#7089bd", "#a9acb9"]}, "legend": None},
+            "tooltip": [{"field": "Model"}, {"field": "Score", "type": "quantitative", "format": ".6f"},
+                        {"field": "Evidence"}],
         },
     }, width="stretch")
+    st.caption("The highlighted model is the training-CV winner. Historical scores are a separate benchmark.")
 
 
-def show_roc_evaluation(dataset: DatasetSplit, results: dict) -> None:
-    """Score only estimators already active in this session."""
-    st.subheader("Held-out ROC curves and AUC")
-    st.caption(
-        f"{len(dataset.test[1]):,} test records · Positive class Hadron (1) · Negative class Gamma (0). "
-        "Load or train models on Model Training to include them here. ROC evaluation never trains models."
+def roc_figure(curves):
+    """Use one independently ordered trace for each recorded historical ROC."""
+    figure = go.Figure()
+    for index, (name, curve) in enumerate(curves.items()):
+        figure.add_scatter(
+            x=curve["fpr"], y=curve["tpr"], mode="lines",
+            name=f"{name} · AUC {curve['auc']:.4f}",
+            line={"color": qualitative.Dark24[index % len(qualitative.Dark24)], "width": 2.5},
+            hovertemplate="%{fullData.name}<br>FPR %{x:.3f}<br>TPR %{y:.3f}<extra></extra>",
+        )
+    figure.add_scatter(
+        x=[0, 1], y=[0, 1], mode="lines", name="Random classifier",
+        line={"color": "#76697A", "dash": "dash", "width": 1.5},
+        hoverinfo="skip",
     )
-    models = {name: result.model for name, result in results.items()}
-    cached = st.session_state.get("roc_model_reports", {})
-    reports = {
-        name: entry for name, entry in cached.items()
-        if name in models and entry[0] is models[name]
-    }
-    pending = [name for name in models if name not in reports]
-    if st.button("Evaluate ROC and AUC", disabled=not pending):
-        try:
-            with st.spinner("Evaluating ROC curves on the shared held-out split…"):
-                for name in pending:
-                    fitted = models[name]
-                    columns = list(recorded_feature_columns(name))
-                    x_test, y_test = dataset.test
-                    reports[name] = (fitted, roc_metrics(fitted, x_test[columns], y_test))
-        except ValueError as error:
-            st.error(f"ROC evaluation could not finish. {error}")
-    st.session_state["roc_model_reports"] = reports
-    curves = {name: reports[name][1] for name in models if name in reports}
-    if curves:
-        st.table(pd.DataFrame({"ROC AUC": {name: f"{curve['auc']:.6f}" for name, curve in curves.items()}}))
-        st.markdown("**Combined ROC curves**")
-        show_roc_chart(curves)
-        for name, curve in curves.items():
-            with st.expander(f"{name} ROC curve"):
-                show_roc_chart({name: curve})
+    figure.update_layout(
+        xaxis={"range": [0, 1], "title": "False-positive rate · Gamma classified as Hadron"},
+        yaxis={"range": [0, 1], "title": "True-positive rate · Hadron recall"},
+        hovermode="closest", height=423,
+        legend={"orientation": "h", "yanchor": "top", "y": -0.22},
+        margin={"l": 35, "r": 15, "t": 15, "b": 135},
+    )
+    return figure
 
 
-def render() -> None:
-    """Compare classification and ROC results using the shared dataset snapshot."""
-    st.title(MODEL_COMPARISON.title)
-    st.write(MODEL_COMPARISON.description)
+def show_roc_chart(curves, *, key):
+    st.plotly_chart(roc_figure(curves), width="stretch", key=key, config={"displaylogo": False})
+
+
+def show_combined_roc(records):
+    with st.expander("Combined historical ROC curves"):
+        st.caption("Hadron (1) is the positive class. SVM uses decision scores. "
+                   "Matching curves can overlap, so use the selector to inspect them individually.")
+        names = st.multiselect("ROC configurations", list(records), default=list(records))
+        if names:
+            show_roc_chart({name: records[name].roc for name in names}, key="combined-roc")
+        else:
+            st.info("Select at least one configuration to display its ROC curve.")
+
+
+def show_nb_study(dataset):
+    if not EVIDENCE_PATH.is_file():
+        return
+    evidence = json.loads(EVIDENCE_PATH.read_bytes())
+    if evidence.get("dataset_fingerprint") != dataset.fingerprint:
+        return
+    with st.expander("Gaussian Naive Bayes · fold-local feature study"):
+        st.caption("Five shared outer folds. Tuning chooses smoothing by macro F1 inside each outer training partition.")
+        st.dataframe(pd.DataFrame.from_dict({
+            name: {label: mean_sd(record["cv_metrics"][metric]) for metric, label in (
+                ("accuracy", "CV Accuracy"), ("f1_macro", "CV Macro F1"),
+                ("gamma_recall", "CV Gamma Recall"), ("hadron_recall", "CV Hadron Recall"),
+            )}
+            for name, record in evidence["nested_nb_cv"].items()
+        }, orient="index"))
+        st.caption("The two reviewed fold-local model reports are in the main comparison above.")
+
+
+def render():
+    page_header(MODEL_COMPARISON.title, "Compare the reviewed classifiers using training scores and historical test results.")
     dataset = get_session_dataset()
     if dataset is None:
         return
-    results = get_model_results()
-    show_existing_results(results)
-    show_roc_evaluation(dataset, results)
+    records, errors = compare_bundles(dataset)
+    for name, error in errors.items():
+        st.warning(f"{name} unavailable. {error}")
+    if not records:
+        return
+    if errors:
+        st.warning("Some configurations could not be verified. The CV ranking is incomplete.")
+    approved = show_approved_model(dataset)
+    if approved is not None:
+        st.caption(f"Approved for public prediction · {approved.name} · {approved.version}")
+    show_comparison(records, select_best(records) if not errors else None)
+    with st.expander("How the winner is chosen"):
+        st.write("We rank comparable models by mean training-CV Macro F1. It gives Gamma and Hadron equal weight. "
+                 "CV accuracy and then model name break exact ties. Historical test scores do not determine the winner.")
+        if (best := select_best(records)) and not errors:
+            st.caption(f"Winner CV Gamma Recall {mean_sd(best.cv.get('gamma_recall'))} · "
+                       f"CV Hadron Recall {mean_sd(best.cv.get('hadron_recall'))}.")
+    show_combined_roc(records)
+    show_nb_study(dataset)
 
 
-render()
+if __name__ == "__main__":
+    render()

@@ -11,6 +11,8 @@ from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import GridSearchCV
 
+from utils.cv_protocol import CV_SCORING
+
 from models.decision_tree import FoldResult, score_fold
 from utils.model_evaluation import classification_metrics
 from utils.preprocessing import RANDOM_STATE, make_cv
@@ -125,7 +127,7 @@ def tune_random_forest(x_train: pd.DataFrame, y_train: pd.Series) -> TunedRandom
     search = GridSearchCV(
         RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=1),
         PARAMETER_GRID,
-        scoring=("f1_macro", "accuracy"),
+        scoring=CV_SCORING,
         cv=make_cv(),
         refit="f1_macro",
         n_jobs=workers,

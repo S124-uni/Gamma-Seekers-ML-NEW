@@ -32,3 +32,4 @@ Thumbs.db
 saved_models/*.joblib
 saved_models/*.json
 saved_models/.artifact_key
+saved_models/versions/

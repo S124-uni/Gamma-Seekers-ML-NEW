@@ -4,6 +4,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.naive_bayes import GaussianNB
 from sklearn.tree import DecisionTreeClassifier
 
+from models.fold_local_nb import FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED, fold_local_model
 from models.svm import build_svm
 from models.xgboost_model import build_xgboost
 from models.naive_bayes import (
@@ -20,6 +21,8 @@ from utils.preprocessing import RANDOM_STATE
 def recorded_model(name: str):
     """Create an unfitted estimator using the original baseline or search winner."""
     return {
+        FOLD_LOCAL_BASELINE: fold_local_model,
+        FOLD_LOCAL_TUNED: lambda: fold_local_model().set_params(nb__var_smoothing=1e-12),
         "Baseline SVM": build_svm,
         "Baseline XGBoost": lambda: build_xgboost().set_params(max_depth=6, n_estimators=100),
         "Tuned SVM": lambda: build_svm().set_params(svc__C=10),
@@ -52,6 +55,7 @@ def recorded_feature_columns(name: str) -> tuple[str, ...]:
     if name == GAUSSIAN_NB_SELECTED_BASELINE_NAME:
         return NOTEBOOK_SELECTED_FEATURES
     if name in {
+        FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED,
         "Baseline SVM", "Tuned SVM", "Baseline XGBoost", "Tuned XGBoost",
         "Baseline Decision Tree", "Tuned Decision Tree",
         "Baseline Random Forest", "Tuned Random Forest",
