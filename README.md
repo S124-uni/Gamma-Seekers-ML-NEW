@@ -14,6 +14,25 @@ The Streamlit app supports Decision Tree, Random Forest, Gaussian Naive Bayes, S
 
 Shared preprocessing removes the exported index column and 115 exact duplicates, leaving **18,905 events**. The EDA flags unusual values with pooled IQR fences. The app preserves measurement tails and zero-width events because they have no confirmed data-quality error. It validates numerical features, encodes Gamma as 0 and Hadron as 1, and uses a stratified **70/30 split** with seed 42. Model selection uses five stratified folds of the training partition. The archived seven-feature NB configuration omits `fLength`, `fConc`, and `fConc1`. The corrected fold-local variants learn their subset inside the pipeline.
 
+## Dataset Attribution
+
+Bock, R. (2004). *MAGIC Gamma Telescope* [Dataset]. UCI Machine Learning Repository.
+
+**DOI:** [https://doi.org/10.24432/C52C8B](https://doi.org/10.24432/C52C8B)
+
+**License:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
+
+Gamma Seekers distributes a CSV representation of the dataset and a cleaned derivative.
+
+- [Project CSV](data/telescope_data.csv) contains 19,020 observations, a header and an exported index column. The [official UCI record](https://archive.ics.uci.edu/dataset/159/magic+gamma+telescope) lists `magic04.data` and `magic04.names`. A row-by-row comparison with `magic04.data` confirmed that all class labels match in order. Of the 19,020 rows, 8,057 have at least one small decimal difference across the ten measurements. The largest absolute difference is 6 × 10⁻¹⁴. The intermediary source and exact CSV conversion process are unconfirmed.
+- [Cleaned derivative](data/telescope_data_cleaned.csv) excludes the exported index column and removes 115 exact duplicate observations, leaving **18,905 observations**. It encodes Gamma (`g`) as 0 and Hadron (`h`) as 1.
+
+## Photograph Attribution
+
+**The MAGIC Telescope at night by Robert Wagner.** [Wikimedia Commons source and reuse terms](https://commons.wikimedia.org/wiki/File:The_MAGIC_Telescope_at_night.jpg#Licensing). The copyright holder permits use for any purpose, including redistribution, adaptation and commercial use, provided Robert Wagner is properly credited.
+
+The [project photograph](assets/magic-at-night.jpg) measures 1,023 × 682 pixels. The Commons original measures 768 × 512 pixels. The images closely match when compared at a common reduced resolution. The local file's exact source and editing history remain unverified. The permission above applies to Wagner's photograph, independently of the dataset license.
+
 ## Evaluation
 
 The split contains 13,233 training events (8,632 Gamma, 4,601 Hadron) and 5,672 historical test events (3,700 Gamma, 1,972 Hadron). The partitions share no row indices or identical feature vectors.
