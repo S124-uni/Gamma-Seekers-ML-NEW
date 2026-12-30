@@ -1,5 +1,3 @@
-"""Share one versioned MAGIC data split across Streamlit model pages."""
-
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
@@ -37,7 +35,6 @@ EXPERIMENT_KEYS = MODEL_RESULT_KEYS | {
     FOLD_LOCAL_BASELINE: "gaussian_nb_fold_local_baseline",
     FOLD_LOCAL_TUNED: "gaussian_nb_fold_local_tuned",
 }
-# Register any future model or report state here if it depends on the dataset.
 DATASET_DEPENDENT_KEYS = (
     *EXPERIMENT_KEYS.values(),
     "decision_tree_example",
@@ -61,7 +58,6 @@ DATASET_DEPENDENT_KEYS = (
 
 @dataclass(frozen=True)
 class DatasetSplit:
-    """The original row indices and labels for one CSV version in this session."""
 
     fingerprint: str
     training: Partition
@@ -69,7 +65,6 @@ class DatasetSplit:
 
 
 def get_session_dataset() -> DatasetSplit | None:
-    """Verify the CSV and prepare the shared split once per observed version."""
     try:
         csv_bytes = DATA_PATH.read_bytes()
     except OSError as error:
@@ -81,7 +76,6 @@ def get_session_dataset() -> DatasetSplit | None:
     if snapshot is not None:
         if snapshot.fingerprint == fingerprint:
             return snapshot
-        # Invalidate before parsing so even malformed replacements clear stale results.
         st.session_state.pop(DATASET_KEY)
         for key in DATASET_DEPENDENT_KEYS:
             st.session_state.pop(key, None)
