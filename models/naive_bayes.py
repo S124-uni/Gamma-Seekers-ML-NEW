@@ -1,5 +1,3 @@
-"""Train and tune Gaussian Naive Bayes models on the shared training partition."""
-
 from dataclasses import dataclass
 from statistics import mean, pstdev
 from time import perf_counter
@@ -16,7 +14,7 @@ from utils.model_evaluation import classification_metrics
 from utils.preprocessing import FEATURE_COLUMNS, make_cv
 
 
-# The notebook-selected configuration removes fLength, fConc, and fConc1.
+
 ALL_FEATURES = FEATURE_COLUMNS
 NOTEBOOK_SELECTED_FEATURES = tuple(
     feature for feature in FEATURE_COLUMNS if feature not in {"fLength", "fConc", "fConc1"}
@@ -27,14 +25,14 @@ FEATURE_CONFIGURATIONS = {
 }
 GAUSSIAN_NB_ALL_NAME = "Gaussian Naive Bayes (All 10 Features)"
 GAUSSIAN_NB_SELECTED_NAME = "Gaussian Naive Bayes (Selected 7 Features)"
-# Keep the existing names for the tuned submission configurations.
+
 GAUSSIAN_NB_ALL_BASELINE_NAME = "Gaussian Naive Bayes (All 10 Features) — Baseline"
 GAUSSIAN_NB_SELECTED_BASELINE_NAME = "Gaussian Naive Bayes (Selected 7 Features) — Baseline"
 PARAMETER_GRID = {"var_smoothing": [10.0 ** (-12 + step * 0.5) for step in range(13)]}
 
 
 def _select_features(features: pd.DataFrame, feature_columns: tuple[str, ...]) -> pd.DataFrame:
-    """Validate an explicit feature configuration and preserve its column order."""
+  
     if not feature_columns or len(set(feature_columns)) != len(feature_columns):
         raise ValueError("Feature columns must be a non-empty sequence without duplicates.")
     unknown = set(feature_columns) - set(FEATURE_COLUMNS)
@@ -46,8 +44,7 @@ def _select_features(features: pd.DataFrame, feature_columns: tuple[str, ...]) -
 
 @dataclass(frozen=True)
 class GaussianNBResult:
-    """Fitted estimator, five fold scores, pooled out-of-fold metrics, and feature set."""
-
+   
     model: GaussianNB
     feature_columns: tuple[str, ...]
     folds: tuple[FoldResult, ...]
@@ -65,7 +62,7 @@ def train_baseline(
     y_train: pd.Series,
     feature_columns: tuple[str, ...],
 ) -> GaussianNBResult:
-    """Cross-validate and fit a baseline on an explicitly selected feature set."""
+   
     selected = _select_features(x_train, feature_columns)
     start = perf_counter()
     model = GaussianNB()
@@ -96,8 +93,7 @@ def train_baseline(
 
 @dataclass(frozen=True)
 class TunedGaussianNBResult:
-    """Grid search results and the selected estimator refitted on training rows."""
-
+  
     search: GridSearchCV
     feature_columns: tuple[str, ...]
     training_accuracy: float
@@ -124,7 +120,7 @@ class TunedGaussianNBResult:
         return float(self.search.cv_results_["std_test_f1_macro"][self.search.best_index_])
 
     def top_candidates(self) -> pd.DataFrame:
-        """Return the best smoothing candidates, preserving grid order for ties."""
+       
         scores = pd.DataFrame(self.search.cv_results_)
         top = scores.sort_values("rank_test_f1_macro", kind="stable").head(10)
         parameters = pd.DataFrame(top["params"].tolist())
@@ -142,7 +138,7 @@ def tune_gaussian_nb(
     y_train: pd.Series,
     feature_columns: tuple[str, ...],
 ) -> TunedGaussianNBResult:
-    """Tune var_smoothing on shared stratified folds and refit by macro F1."""
+   
     selected = _select_features(x_train, feature_columns)
     search = GridSearchCV(
         GaussianNB(),
