@@ -1,5 +1,3 @@
-"""Classification metrics shared by validation and held-out evaluations."""
-
 from math import isclose
 
 import numpy as np
@@ -15,13 +13,11 @@ REPORT_NAMES = [f"{CLASS_NAMES[label]} ({label})" for label in CLASS_LABELS]
 
 
 def roc_metrics(model, features: pd.DataFrame, actual: pd.Series) -> dict:
-    """Return the held-out ROC and AUC using Hadron (1) scores."""
     positive = TARGET_ENCODING["h"]
     positive_column = list(model.classes_).index(positive)
     if hasattr(model, "predict_proba"):
         scores = model.predict_proba(features)[:, positive_column]
     else:
-        # Binary SVC margins point toward classes_[1].
         scores = model.decision_function(features)
         if positive_column == 0:
             scores = -scores
@@ -35,7 +31,6 @@ def roc_metrics(model, features: pd.DataFrame, actual: pd.Series) -> dict:
 
 
 def probability_table(model, event: pd.DataFrame) -> pd.DataFrame | None:
-    """Format class probability estimates when the fitted estimator exposes them."""
     if not hasattr(model, "predict_proba"):
         return None
     return pd.DataFrame(
@@ -45,7 +40,6 @@ def probability_table(model, event: pd.DataFrame) -> pd.DataFrame | None:
 
 
 def classification_metrics(actual: pd.Series, predicted) -> dict:
-    """Calculate metrics with Gamma (0) first and Hadron (1) second."""
     correct = int(accuracy_score(actual, predicted, normalize=False))
     return {
         "accuracy": accuracy_score(actual, predicted),
@@ -60,7 +54,6 @@ def classification_metrics(actual: pd.Series, predicted) -> dict:
 
 
 def restore_held_out_metrics(model, features: pd.DataFrame, actual: pd.Series, saved: dict) -> tuple[dict, dict]:
-    """Reuse valid artifact diagnostics and calculate only the missing or invalid parts."""
     classification = saved.get("held_out")
     if not _valid_classification(classification, actual):
         classification = classification_metrics(actual, model.predict(features))
@@ -72,7 +65,6 @@ def restore_held_out_metrics(model, features: pd.DataFrame, actual: pd.Series, s
 
 
 def _valid_classification(metrics: dict | None, actual: pd.Series) -> bool:
-    """Check report structure and consistency with the held-out class counts."""
     try:
         matrix = np.asarray(metrics["matrix"], dtype=float)
         counts = [int(actual.eq(label).sum()) for label in CLASS_LABELS]
@@ -105,7 +97,6 @@ def _valid_classification(metrics: dict | None, actual: pd.Series) -> bool:
 
 
 def _valid_roc(metrics: dict | None) -> bool:
-    """Check ROC endpoint, ordering, and AUC consistency."""
     try:
         fpr, tpr = (np.asarray(metrics[key], dtype=float) for key in ("fpr", "tpr"))
         monotonic = all(
@@ -119,7 +110,6 @@ def _valid_roc(metrics: dict | None) -> bool:
 
 
 def report_table(metrics: dict) -> pd.DataFrame:
-    """Format the per-class and average rows of a classification report."""
     report = metrics["report"]
     rows = [*REPORT_NAMES, "macro avg", "weighted avg"]
     return pd.DataFrame.from_dict({name: report[name] for name in rows}, orient="index").rename(
@@ -128,7 +118,6 @@ def report_table(metrics: dict) -> pd.DataFrame:
 
 
 def confusion_table(metrics: dict) -> pd.DataFrame:
-    """Label actual rows and predicted columns for display."""
     return pd.DataFrame(
         metrics["matrix"],
         index=[f"Actual {name}" for name in REPORT_NAMES],
