@@ -23,12 +23,11 @@ def _load_eda_assets(
     original_file_version: int,
     cleaned_file_version: int,
 ) -> tuple[int, pd.DataFrame, pd.DataFrame, dict, dict]:
-    """Load EDA data and prepare compact chart inputs, cached by source file versions."""
-    # These version arguments are cache keys so edits to either CSV invalidate the result.
+   
     del original_file_version, cleaned_file_version
     original_record_count = len(pd.read_csv(original_path))
     data = pd.read_csv(cleaned_path)
-    # The pre-cleaned CSV stores the target as 0/1; the shared validator expects g/h.
+   
     data["class"] = data["class"].map({0: "g", 1: "h"})
     features, target = separate_features_target(data)
 
