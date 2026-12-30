@@ -1,5 +1,3 @@
-"""Reconstruct the recorded model configurations for diagnostics and storage."""
-
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.naive_bayes import GaussianNB
 from sklearn.tree import DecisionTreeClassifier
@@ -19,7 +17,6 @@ from utils.preprocessing import RANDOM_STATE
 
 
 def recorded_model(name: str):
-    """Create an unfitted estimator using the original baseline or search winner."""
     return {
         FOLD_LOCAL_BASELINE: fold_local_model,
         FOLD_LOCAL_TUNED: lambda: fold_local_model().set_params(nb__var_smoothing=1e-12),
@@ -45,7 +42,6 @@ def recorded_model(name: str):
 
 
 def recorded_feature_columns(name: str) -> tuple[str, ...]:
-    """Return the fixed feature order associated with a recorded model identity."""
     if name == GAUSSIAN_NB_ALL_NAME:
         return ALL_FEATURES
     if name == GAUSSIAN_NB_ALL_BASELINE_NAME:
