@@ -1,5 +1,3 @@
-"""Train and tune Random Forest models on the shared training partition."""
-
 from dataclasses import dataclass
 from os import cpu_count
 from statistics import mean, pstdev
@@ -29,7 +27,6 @@ PARAMETER_GRID = {
 
 @dataclass(frozen=True)
 class RandomForestResult:
-    """Fitted model, five fold scores, and pooled out-of-fold metrics."""
 
     model: RandomForestClassifier
     folds: tuple[FoldResult, ...]
@@ -43,7 +40,6 @@ class RandomForestResult:
 
 
 def train_baseline(x_train: pd.DataFrame, y_train: pd.Series) -> RandomForestResult:
-    """Fit one forest per validation fold, then fit the prediction model on all training rows."""
     start = perf_counter()
     model = RandomForestClassifier(random_state=RANDOM_STATE)
     folds = []
@@ -74,7 +70,6 @@ def train_baseline(x_train: pd.DataFrame, y_train: pd.Series) -> RandomForestRes
 
 @dataclass(frozen=True)
 class TunedRandomForestResult:
-    """Search results and the forest refitted under the best macro F1 configuration."""
 
     search: GridSearchCV
     training_accuracy: float
@@ -105,7 +100,6 @@ class TunedRandomForestResult:
         return self.best_fold_statistic("std", "f1_macro")
 
     def top_candidates(self) -> pd.DataFrame:
-        """Sort by mean CV macro F1 and retain grid order for tied candidates."""
         scores = pd.DataFrame(self.search.cv_results_)
         top = scores.sort_values("rank_test_f1_macro", kind="stable").head(10)
         parameters = pd.DataFrame(top["params"].tolist(), dtype=object)
@@ -122,7 +116,6 @@ class TunedRandomForestResult:
 
 
 def tune_random_forest(x_train: pd.DataFrame, y_train: pd.Series) -> TunedRandomForestResult:
-    """Search on training folds only, evaluating both metrics on each fit."""
     workers = min(4, cpu_count() or 1)
     search = GridSearchCV(
         RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=1),
@@ -135,7 +128,6 @@ def tune_random_forest(x_train: pd.DataFrame, y_train: pd.Series) -> TunedRandom
         error_score="raise",
     )
     start = perf_counter()
-    # Parallelize candidate fits, keeping each individual forest single-threaded.
     with parallel_config(backend="threading"):
         search.fit(x_train, y_train)
     return TunedRandomForestResult(
