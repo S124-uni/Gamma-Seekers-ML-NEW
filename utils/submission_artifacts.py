@@ -1,7 +1,3 @@
-"""Trust anchors for submission sidecars and the reviewed deployment default."""
-
-# Mirrors the previously approved Tuned XGBoost identity. Review changes to
-# this release record with the model pins, code and original CSV.
 RELEASE_APPROVAL = {
     "name": "Tuned XGBoost",
     "version": "bundled-v1",
