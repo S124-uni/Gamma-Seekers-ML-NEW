@@ -1,5 +1,3 @@
-"""Google OIDC authorization policy shared by all administrator routes and actions."""
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from math import isfinite
@@ -51,7 +49,6 @@ def _valid_callback(value) -> bool:
 
 
 def admin_settings() -> GoogleAdminSettings | None:
-    """Require the named Google provider and an explicit, non-empty email allowlist."""
     try:
         auth = st.secrets["auth"]
         admin = st.secrets["gamma_admin"]
@@ -82,7 +79,6 @@ def admin_settings() -> GoogleAdminSettings | None:
 
 
 def admin_email() -> str | None:
-    """Authorize only a current, verified Google identity issued to this OAuth client."""
     settings = admin_settings()
     if settings is None or not st.user.is_logged_in:
         return None
@@ -108,6 +104,5 @@ def is_admin() -> bool:
 
 
 def require_admin() -> None:
-    """Enforce authorization before accessing private data or running an admin action."""
     if not is_admin():
         raise PermissionError("Administrator access is required.")
