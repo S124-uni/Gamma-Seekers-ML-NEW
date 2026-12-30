@@ -1,5 +1,3 @@
-"""Overview and primary entry points for the Gamma Seekers dashboard."""
-
 from base64 import b64encode
 from html import escape
 from pathlib import Path
@@ -25,7 +23,6 @@ SHORTCUTS = (
 
 @st.cache_data(show_spinner=False)
 def original_record_count(fingerprint):
-    """Read the source row count only when its reviewed dataset version changes."""
     return len(pd.read_csv(DATA_PATH, usecols=["class"]))
 
 
