@@ -1,5 +1,3 @@
-"""Administrator-only diagnostics on the historical test partition."""
-
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -15,7 +13,6 @@ from views.model_comparison import show_roc_chart
 
 
 def evaluate_test_set(model, x_test: pd.DataFrame, y_test: pd.Series) -> dict:
-    """Score held-out measurements in fitted order and use labels only for scoring."""
     require_admin()
     return classification_metrics(y_test, model.predict(x_test.loc[:, model.feature_names_in_]))
 
