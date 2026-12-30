@@ -42,7 +42,6 @@ CLASS_NAMES = ("Gamma (0)", "Hadron (1)")
 
 
 def show_fold(fold: FoldResult) -> None:
-    """Display observed counts and derive the validation metrics for one fold."""
     st.write(
         f"Training records **{fold.training_records:,}** · "
         f"Validation records **{fold.validation_records:,}** · "
@@ -90,7 +89,6 @@ def show_fold(fold: FoldResult) -> None:
 
 
 def show_aggregate(metric: str, scores: list[float], average: float, deviation: float) -> None:
-    """Show the mean and population standard deviation using the displayed fold scores."""
     st.markdown(f"**{metric}**")
     terms = " + ".join(f"{score:.6f}" for score in scores)
     squared_terms = " + ".join(f"({score:.6f}-{average:.6f})^2" for score in scores)
@@ -107,7 +105,6 @@ def show_aggregate(metric: str, scores: list[float], average: float, deviation: 
 
 
 def show_details(result: BaselineResult) -> None:
-    """Show checked fold results and expandable worked calculations."""
     st.subheader("Detailed Calculations")
     st.caption(
         "Manual fold metrics and full training accuracy matched scikit-learn on the same predictions. "
@@ -149,7 +146,6 @@ def show_details(result: BaselineResult) -> None:
 
 
 def show_results(result: BaselineResult) -> None:
-    """Display the latest scores and flag a substantial training accuracy gap."""
     st.subheader("Stratified 5-fold cross-validation")
     accuracy, macro_f1 = st.columns(2)
     accuracy.metric("Mean CV accuracy", f"{result.accuracy_mean:.2%}")
@@ -173,7 +169,6 @@ def show_results(result: BaselineResult) -> None:
 
 
 def show_tuning(result: TunedResult, baseline: BaselineResult | None) -> None:
-    """Display the fitted result and its available baseline comparison."""
     st.subheader("Decision Tree Hyperparameter Tuning")
     search = result.search
     candidates = len(search.cv_results_["params"])
@@ -195,7 +190,6 @@ def show_tuning(result: TunedResult, baseline: BaselineResult | None) -> None:
 
 
 def show_baseline_diagnostics(result: RandomForestResult) -> None:
-    """Display fold scores and pooled out-of-fold diagnostics."""
     st.subheader("Stratified 5-fold cross-validation")
     accuracy, f1 = st.columns(2)
     accuracy.metric("Mean CV accuracy", f"{result.accuracy_mean:.2%}")
@@ -221,7 +215,6 @@ def show_baseline_diagnostics(result: RandomForestResult) -> None:
 
 
 def show_gaussian_nb_baseline(result) -> None:
-    """Display the cross-validation summary for a Gaussian NB baseline."""
     st.subheader("Stratified 5-fold cross-validation")
     accuracy, macro_f1 = st.columns(2)
     accuracy.metric("Mean CV accuracy", f"{result.accuracy_mean:.2%}")
@@ -236,7 +229,6 @@ def show_gaussian_nb_baseline(result) -> None:
 
 
 def show_forest_tuning(result: TunedRandomForestResult, baseline: RandomForestResult | None) -> None:
-    """Display the fitted result and its available baseline comparison."""
     st.subheader("Random Forest Hyperparameter Tuning")
     search = result.search
     candidates = len(search.cv_results_["params"])
@@ -258,7 +250,6 @@ def show_forest_tuning(result: TunedRandomForestResult, baseline: RandomForestRe
 
 
 def show_tuning_comparison(baseline, tuned) -> None:
-    """Display all available training and cross-validation summaries."""
     runs = {"Tuned": tuned}
     if baseline is not None:
         runs = {"Baseline": baseline, **runs}
@@ -317,7 +308,6 @@ def reset_saved_configuration() -> None:
 
 
 def render() -> None:
-    """Route the explicit training action and filter saved models by algorithm."""
     authorized = is_admin()
     page_header(MODEL_TRAINING.title, "Review verified saved models or train a separate workspace experiment."
                 if authorized else "Choose an algorithm and inspect a verified saved configuration.")
