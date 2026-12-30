@@ -1,13 +1,4 @@
-"""Shared dataset preparation for all Gamma Seekers models.
-
-Use the training partition for cross-validation and hyperparameter tuning.
-Place any learned preprocessing inside the model's scikit-learn pipeline so it
-is fitted independently in each training fold. Reserve the test partition for
-final evaluation.
-"""
-
 from pathlib import Path
-
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold, train_test_split
 
@@ -24,18 +15,14 @@ TEST_SIZE = 0.30
 
 
 def load_dataset(path: str | Path = DATA_PATH) -> pd.DataFrame:
-    """Read the original CSV. The default path is independent of the working directory."""
     return pd.read_csv(path)
 
 
 def clean_dataset(raw: pd.DataFrame) -> pd.DataFrame:
-    """Drop the exported index and exact duplicate records, retaining source row indices."""
-    # Drop the exported index first so it cannot make duplicate events look unique.
     return raw.drop(columns="Unnamed: 0", errors="ignore").drop_duplicates()
 
 
 def validate_dataset(data: pd.DataFrame) -> None:
-    """Raise ValueError for an invalid schema, missing data, or invalid feature/label values."""
     expected = {*FEATURE_COLUMNS, TARGET_COLUMN}
     if not data.columns.is_unique or set(data.columns) != expected:
         missing = sorted(expected - set(data.columns))
@@ -60,7 +47,6 @@ def validate_dataset(data: pd.DataFrame) -> None:
 
 
 def separate_features_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Validate the cleaned data, then return all ten features and the encoded target."""
     validate_dataset(data)
     features = data.loc[:, list(FEATURE_COLUMNS)]
     target = data[TARGET_COLUMN].map(TARGET_ENCODING).astype("int64")
@@ -70,19 +56,16 @@ def separate_features_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Serie
 def split_dataset(
     features: pd.DataFrame, target: pd.Series
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Return X_train, X_test, y_train, and y_test using the shared stratified 70/30 split."""
     return train_test_split(
         features, target, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=target
     )
 
 
 def make_cv() -> StratifiedKFold:
-    """Return a fresh, deterministic five-fold stratified splitter for training data."""
     return StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
 
 
 def main() -> None:
-    """Run the preparation workflow and print observed counts and class proportions."""
     raw = load_dataset()
     cleaned = clean_dataset(raw)
     features, target = separate_features_target(cleaned)
