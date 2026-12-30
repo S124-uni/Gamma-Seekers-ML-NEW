@@ -1,4 +1,4 @@
-"""Evaluate the baseline decision tree using the training partition."""
+
 
 from dataclasses import dataclass
 from math import isclose
@@ -35,7 +35,7 @@ PARAMETER_GRID = {
 
 @dataclass(frozen=True)
 class ClassScores:
-    """One-vs-rest counts and scores for a class."""
+  
 
     tp: int
     fp: int
@@ -59,7 +59,7 @@ class ClassScores:
 
 @dataclass(frozen=True)
 class FoldResult:
-    """Verified metrics for a single validation fold."""
+   
 
     training_records: int
     gamma: ClassScores
@@ -92,7 +92,7 @@ class FoldResult:
 
 @dataclass(frozen=True)
 class BaselineResult:
-    """Fitted tree and scores from the training partition."""
+  
 
     model: DecisionTreeClassifier
     folds: tuple[FoldResult, ...]
@@ -111,7 +111,7 @@ class BaselineResult:
 
 
 def load_training_partition() -> tuple[pd.DataFrame, pd.Series]:
-    """Prepare the dataset and return only the shared training partition."""
+  
     cleaned = clean_dataset(load_dataset())
     features, target = separate_features_target(cleaned)
     x_train, _, y_train, _ = split_dataset(features, target)
@@ -119,7 +119,7 @@ def load_training_partition() -> tuple[pd.DataFrame, pd.Series]:
 
 
 def score_fold(actual: pd.Series, predicted, training_records: int) -> FoldResult:
-    """Compute fold metrics from prediction counts and check them against scikit-learn."""
+  
     gamma, hadron = CLASS_LABELS
     gg = int(((actual == gamma) & (predicted == gamma)).sum())
     gh = int(((actual == gamma) & (predicted == hadron)).sum())
@@ -150,7 +150,7 @@ def score_fold(actual: pd.Series, predicted, training_records: int) -> FoldResul
 
 
 def train_baseline(x_train: pd.DataFrame, y_train: pd.Series) -> BaselineResult:
-    """Cross-validate and fit the baseline, timing both steps and training scoring."""
+  
     start = perf_counter()
 
     model = DecisionTreeClassifier(random_state=RANDOM_STATE)
@@ -186,7 +186,7 @@ def train_baseline(x_train: pd.DataFrame, y_train: pd.Series) -> BaselineResult:
 
 @dataclass(frozen=True)
 class TunedResult:
-    """Grid search results and the estimator refitted on all training records."""
+   
 
     search: GridSearchCV
     training_accuracy: float
@@ -205,7 +205,7 @@ class TunedResult:
         return float(self.search.best_score_)
 
     def top_candidates(self) -> pd.DataFrame:
-        """Rank by macro F1, keeping grid order for equal ranks."""
+      
         scores = pd.DataFrame(self.search.cv_results_)
         top = scores.sort_values("rank_test_f1_macro", kind="stable").head(10)
         parameters = pd.DataFrame(top["params"].tolist(), dtype=object)
@@ -223,7 +223,7 @@ class TunedResult:
 
 
 def tune_decision_tree(x_train: pd.DataFrame, y_train: pd.Series) -> TunedResult:
-    """Select and refit by macro F1 while recording accuracy on the same folds."""
+  
     search = GridSearchCV(
         DecisionTreeClassifier(random_state=RANDOM_STATE),
         PARAMETER_GRID,
@@ -239,7 +239,7 @@ def tune_decision_tree(x_train: pd.DataFrame, y_train: pd.Series) -> TunedResult
 
 
 def main() -> None:
-    """Report cross-validation scores and full-partition training accuracy."""
+   
     x_train, y_train = load_training_partition()
     result = train_baseline(x_train, y_train)
     print(f"Baseline decision tree with {len(x_train):,} training records")
