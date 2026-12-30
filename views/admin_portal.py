@@ -1,5 +1,3 @@
-"""Authenticate and display the administrator's scientific monitoring workspace."""
-
 import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitAPIException
@@ -12,7 +10,6 @@ from utils.presentation import page_header
 
 
 def sign_in():
-    """Display a Google sign-in page and return the allowed verified email."""
     if admin_settings() is None:
         st.info("Administrator sign-in is unavailable until Google sign-in and the administrator email allowlist are configured.")
         st.stop()
@@ -36,7 +33,6 @@ def sign_in():
 
 
 def sign_out():
-    """Remove privileged transient data and end this Streamlit session."""
     if st.button("Sign out", icon=":material/logout:"):
         for key in ("review_activation", "activation_pending", "activation_notice", "prediction_test_scope",
                     "prediction_test_result", "prediction_test_sample", "prediction_model_reports"):
@@ -46,7 +42,6 @@ def sign_out():
 
 
 def show_workspace_operations(dataset, approved):
-    """Preserve the prior separately guarded workspace controls."""
     if not is_admin():
         return
     with st.expander("Existing workspace operations"):
