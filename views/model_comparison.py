@@ -1,5 +1,3 @@
-"""Compare shared training CV and historical test results for verified models."""
-
 import json
 
 import pandas as pd
@@ -88,7 +86,6 @@ def show_comparison(records, best):
 
 
 def show_metric_chart(records, best):
-    """Show available recorded metrics for the selected model families."""
     metrics = {
         "Training CV Macro F1": lambda row: row.cv.get("f1_macro", {}).get("mean"),
         "Training CV Accuracy": lambda row: row.cv.get("accuracy", {}).get("mean"),
@@ -132,7 +129,6 @@ def show_metric_chart(records, best):
 
 
 def roc_figure(curves):
-    """Use one independently ordered trace for each recorded historical ROC."""
     figure = go.Figure()
     for index, (name, curve) in enumerate(curves.items()):
         figure.add_scatter(
