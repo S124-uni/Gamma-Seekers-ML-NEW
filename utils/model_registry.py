@@ -1,5 +1,3 @@
-"""Identify verified model versions and keep public approval separate from experiments."""
-
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -58,7 +56,6 @@ class ModelRecord:
 
 
 def resolve_bundle(name, dataset):
-    """Resolve one authenticated bundled model and diagnostics for one dataset."""
     if name not in REVIEWED_MODEL_NAMES:
         raise ValueError("Unknown bundled configuration.")
     fingerprint = dataset.fingerprint
@@ -119,7 +116,6 @@ def resolve_bundle(name, dataset):
 
 
 def workspace_versions():
-    """List available version identifiers for subsequent authentication."""
     if not is_admin():
         raise PermissionError("Administrator access is required to list workspace versions.")
     root = MODEL_DIRECTORY / "versions"
@@ -136,7 +132,6 @@ def workspace_versions():
 
 
 def resolve_experiment(name, version_id, dataset):
-    """Read a signed workspace version as an experiment, outside the public ranking."""
     if not is_admin():
         raise PermissionError("Administrator access is required to inspect workspace versions.")
     result = load_model(name, dataset.fingerprint, version_id=version_id)
@@ -156,7 +151,6 @@ def resolve_experiment(name, version_id, dataset):
 
 
 def compare_bundles(dataset):
-    """Return verified rows and configuration-specific errors for the comparison."""
     records, errors = {}, {}
     for name in REVIEWED_MODEL_NAMES:
         try:
@@ -167,7 +161,6 @@ def compare_bundles(dataset):
 
 
 def select_best(records):
-    """Rank eligible models by training CV macro F1, then accuracy, then name."""
     eligible = [
         row for row in records.values()
         if row.eligible and {"f1_macro", "accuracy"} <= row.cv.keys()
@@ -177,7 +170,6 @@ def select_best(records):
 
 
 def activate_bundle(name, dataset):
-    """Approve the verified winner for the current server mode."""
     if not is_admin():
         raise PermissionError("Administrator access is required to activate a model.")
     record = resolve_bundle(name, dataset)
@@ -199,7 +191,6 @@ def activate_bundle(name, dataset):
 
 
 def approved_model(dataset):
-    """Read the exact version activated by an administrator and verify its identity."""
     approval_path = APPROVAL_PATH
     if approval_path.is_symlink() or approval_path.parent.is_symlink():
         raise ValueError("Invalid model activation path.")
@@ -218,7 +209,6 @@ def approved_model(dataset):
 
 
 def show_approved_model(dataset, *, public=False):
-    """Render a shared status message for public consumers of the registry."""
     try:
         return approved_model(dataset)
     except (OSError, ValueError, EOFError) as error:
