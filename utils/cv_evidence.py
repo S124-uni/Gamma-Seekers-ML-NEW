@@ -1,5 +1,3 @@
-"""Normalize existing CV evidence while keeping missing fold data explicit."""
-
 from math import isclose
 
 from utils.cv_protocol import fold_statistics, search_statistics
@@ -7,7 +5,6 @@ from utils.preprocessing import make_cv
 
 
 def _recalls(accuracy, f1, metric, gamma, hadron):
-    """Recover the unique compatible class counts from saved fold scores."""
     correct = round(accuracy * (gamma + hadron))
     errors = gamma + hadron - correct
     if errors == 0:
@@ -23,7 +20,6 @@ def _recalls(accuracy, f1, metric, gamma, hadron):
 
 
 def cv_evidence(evaluation, target):
-    """Return per-metric evidence from an artifact or current training report."""
     if "cv_metrics" in evaluation:
         return evaluation["cv_metrics"]
 
