@@ -1,5 +1,3 @@
-"""Command-line access to the same preprocessing and storage as Streamlit."""
-
 from hashlib import sha256
 from io import BytesIO
 
