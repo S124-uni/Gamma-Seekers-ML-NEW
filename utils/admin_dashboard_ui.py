@@ -1,5 +1,3 @@
-"""Read-only administrator monitoring panels."""
-
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -13,7 +11,6 @@ from views.model_comparison import show_roc_chart
 
 
 def show_dashboard():
-    """Display the checked dataset and authenticated approved-model diagnostics."""
     with st.spinner("Checking the dataset and model catalog…"):
         try:
             health = dataset_health()
