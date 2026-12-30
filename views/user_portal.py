@@ -1,5 +1,3 @@
-"""Public classification of a single event with the approved saved model."""
-
 from html import escape
 from math import isfinite
 
@@ -23,13 +21,11 @@ MEASUREMENT_GROUPS = {
 
 
 def clear_manual_result():
-    """An edit removes the known label and any result for the previous measurements."""
     st.session_state.pop("public_example_class", None)
     st.session_state.pop("public_prediction_result", None)
 
 
 def manual_event(values, order):
-    """Validate the public form before constructing the model input."""
     if any(values[feature] is None or not isfinite(values[feature]) for feature in order):
         raise ValueError("Enter a finite number for each of the ten measurements.")
     return pd.DataFrame([values], columns=order)
@@ -104,7 +100,6 @@ def show_manual_prediction(record, dataset):
 
 
 def show_prediction_result(result, actual):
-    """Present the saved prediction with accessible numerical probabilities."""
     if result is None:
         st.html('<div class="gs-result-placeholder"><strong>No prediction yet</strong>'
                 '<p>Load an example or enter measurements, then choose Predict Event.</p></div>')
