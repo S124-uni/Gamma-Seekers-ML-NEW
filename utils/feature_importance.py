@@ -1,5 +1,3 @@
-"""Comparable permutation diagnostics for verified, already fitted models."""
-
 import json
 from pathlib import Path
 
@@ -17,7 +15,6 @@ EVIDENCE_PATH = Path(__file__).resolve().parents[1] / "docs" / "permutation-impo
 
 
 def load_recorded_permutation(record, dataset) -> pd.DataFrame | None:
-    """Use the reviewed diagnostic only for the exact dataset, artifact, and protocol."""
     if not EVIDENCE_PATH.is_file():
         return None
     try:
@@ -49,7 +46,6 @@ def load_recorded_permutation(record, dataset) -> pd.DataFrame | None:
 
 
 def permutation_table(record, test) -> pd.DataFrame:
-    """Shuffle inputs to the complete estimator on the common historical test rows."""
     features, target = test
     order = tuple(record.metadata["feature_order"])
     if (
