@@ -1,5 +1,3 @@
-"""Preserve the notebook experiment and support fold-local feature selection."""
-
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.naive_bayes import GaussianNB
@@ -13,8 +11,7 @@ FOLD_LOCAL_TUNED = "Tuned Gaussian NB (Fold-local 7 Features)"
 
 
 class ClassCorrelationSelector(TransformerMixin, BaseEstimator):
-    """Remove redundant columns using within-class correlations from fit rows."""
-
+   
     def __init__(self, n_features=7):
         self.n_features = n_features
 
@@ -36,12 +33,12 @@ class ClassCorrelationSelector(TransformerMixin, BaseEstimator):
         separation = ((gamma.mean() - hadron.mean()).abs() / scale).to_numpy()
         retained = list(range(len(FEATURE_COLUMNS)))
         while len(retained) > self.n_features:
-            # Canonical feature order breaks correlation ties.
+          
             first, second = max(
                 ((i, j) for i in retained for j in retained if i < j),
                 key=lambda pair: redundancy[pair],
             )
-            # Keep the member with larger standardized class separation.
+            
             drop = first if separation[first] < separation[second] else second
             retained.remove(drop)
         self.feature_names_in_ = np.asarray(FEATURE_COLUMNS, dtype=object)
@@ -63,5 +60,5 @@ class ClassCorrelationSelector(TransformerMixin, BaseEstimator):
 
 
 def fold_local_model():
-    """Fit the selector inside training folds by keeping it in the pipeline."""
+   
     return Pipeline([("selection", ClassCorrelationSelector()), ("nb", GaussianNB())])
