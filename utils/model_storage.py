@@ -1,5 +1,3 @@
-"""Save local fitted estimators and load authenticated local or submission artifacts."""
-
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from importlib.metadata import version
@@ -49,11 +47,10 @@ class SavedModelResult:
 
 
 def artifact_paths(name: str) -> tuple[Path, Path]:
-    """Use fixed local names for the supported configurations."""
     if name not in MODEL_RESULT_KEYS and name not in (FOLD_LOCAL_BASELINE, FOLD_LOCAL_TUNED):
         raise ValueError("Unsupported saved model.")
     stem = name.lower().replace(" ", "_")
-    # Keep legacy exports separate from authenticated workspace files.
+ 
     if name == GAUSSIAN_NB_ALL_NAME:
         stem = "gaussian_nb_all"
     elif name == GAUSSIAN_NB_SELECTED_NAME:
@@ -68,7 +65,6 @@ def artifact_paths(name: str) -> tuple[Path, Path]:
 def compatibility(
     name: str, fingerprint: str, feature_order: tuple[str, ...] | None = None
 ) -> dict:
-    """Describe the dataset, schema, and runtime expected by a stored model."""
     expected_order = recorded_feature_columns(name)
     if feature_order is not None and tuple(feature_order) != expected_order:
         raise ValueError("The model feature order does not match its recorded configuration.")
@@ -96,7 +92,6 @@ def compatibility(
 
 
 def recorded_evaluation(result) -> dict:
-    """Collect existing diagnostics without fitting or evaluating another model."""
     if isinstance(result, SavedModelResult):
         return dict(result.evaluation)
     evaluation = {field: getattr(result, field) for field in RESULT_FIELDS if hasattr(result, field)}
@@ -116,7 +111,6 @@ def recorded_evaluation(result) -> dict:
 
 
 def search_export(search) -> dict:
-    """Preserve the full original candidate and per-fold results as JSON data."""
     return {
         "provenance": "original GridSearchCV run",
         "parameter_grid": search.param_grid,
@@ -130,7 +124,6 @@ def search_export(search) -> dict:
 
 
 def search_export_bytes(search) -> bytes:
-    """Serialize a completed search for download without fitting anything."""
     return _json_bytes(search_export(search))
 
 
@@ -157,7 +150,6 @@ def _trust_key(create: bool = False) -> bytes:
 
 
 def _parameters(name: str, model) -> dict:
-    """Represent pipeline steps and the XGBoost missing sentinel in strict JSON."""
     if hasattr(model, "steps"):
         return {"steps": [
             [key, type(step).__name__, step.get_params()] for key, step in model.steps
@@ -194,7 +186,6 @@ def _validate_model(name: str, model, parameters: dict, *, strict=True) -> None:
 
 
 def save_model(name: str, model, fingerprint: str, evaluation: dict) -> Path:
-    """Write a compressed joblib artifact and a signed metadata sidecar."""
     return _save_model(name, model, fingerprint, evaluation)
 
 
@@ -209,7 +200,6 @@ def _version_paths(name, version_id):
 
 
 def save_version(name, model, fingerprint, evaluation):
-    """Create a new signed version and authenticate it immediately after saving."""
     version_id = uuid4().hex
     path, _ = _version_paths(name, version_id)
     path.parent.mkdir(parents=True, exist_ok=False)
@@ -256,12 +246,10 @@ def _save_model(name, model, fingerprint, evaluation, *, version_id=None):
 
 
 def load_model(name: str, fingerprint: str, *, bundled=False, version_id=None) -> SavedModelResult:
-    """Authenticate and validate the exact bytes before joblib deserializes them."""
     if bundled and version_id is not None:
         raise ValueError("Choose either a bundled model or a workspace version.")
     path, sidecar = _version_paths(name, version_id) if version_id is not None else artifact_paths(name)
-    # Local saves keep their HMAC trust model. The reviewed Git checkout pins
-    # the distributed sidecars, so recipients need no private key.
+   
     submission = bundled or (version_id is None and not any(
         file.exists() or file.is_symlink() for file in (path, sidecar)
     ))
